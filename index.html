@@ -320,7 +320,7 @@ const VRSTE = {
       { id: "br-finiser", naziv: "Brojleri finišer (25+ dana)",   cp: 19,   me: 13.2, lys: 1.03, premix: 3 },
       { id: "nosilje",    naziv: "Kokoške nosilje",               cp: 16.5, me: 11.5, lys: 0.80, premix: 8, ak: { mc: 0.88, thr: 0.70, trp: 0.21 } },
     ] },
-  goveda: { naziv: "Goveda", e: "r", lizin: false, premixHint: "Ovo je koncentrat koji ide uz kabastu hranu (seno, silaža). Protein koncentrata zavisi od kabaste hrane: uz kukuruznu silažu treba više, uz lucerku manje.",
+  goveda: { naziv: "Goveda", e: "r", lizin: false, premixHint: "Ovo je koncentrat koji ide uz kabastu hranu (seno, silaža). Protein koncentrata zavisi od kabaste hrane: uz kukuruznu silažu treba više, uz lucerku manje. Stočno brašno i pšenične mekinje (oko 15% proteina) daju vlakna i jeftiniju energiju; mekinje držite do oko 20–25% koncentrata.",
     kat: [
       { id: "telad",  naziv: "Telad 3–6 meseci (koncentrat)",   cp: 18, me: 12.5, premix: 3 },
       { id: "junad",  naziv: "Junad u tovu (koncentrat)",       cp: 14, me: 12.0, premix: 3 },
@@ -333,11 +333,23 @@ const VRSTE = {
     ] },
 };
 // me: { s: svinje, z: živina, r: preživari } in MJ/kg; amino acids (ukupne) in % of feed
-const HRANIVA = () => [
+// Default shares inside a group per species; ruminants get bran and feed flour (fiber, cheaper energy)
+const UDELI = {
+  svinje: { "Kukuruz": 80, "Ječam": 20, "Sojina sačma": 70, "Suncokretova sačma": 30 },
+  zivina: { "Kukuruz": 80, "Ječam": 20, "Sojina sačma": 70, "Suncokretova sačma": 30 },
+  goveda: { "Kukuruz": 60, "Ječam": 10, "Stočno brašno": 15, "Pšenične mekinje": 15, "Sojina sačma": 70, "Suncokretova sačma": 30 },
+  ovce:   { "Kukuruz": 60, "Ječam": 10, "Stočno brašno": 15, "Pšenične mekinje": 15, "Sojina sačma": 70, "Suncokretova sačma": 30 },
+};
+const HRANIVA = (vrsta = "svinje") => HRANIVA0().map(h => ({ ...h, udeo: UDELI[vrsta][h.ime] || 0 }));
+// True if the shares are still the untouched defaults of a species (then a species switch may replace them)
+const podrazumevano = (st, vrsta) => st.hraniva.every(h => num(h.udeo) === (UDELI[vrsta][h.ime] || 0));
+const HRANIVA0 = () => [
   { g: "z", ime: "Kukuruz",            cp: 8.5, lys: 0.25, mc: 0.36, thr: 0.29, trp: 0.06, me: { s: 14.0, z: 13.8, r: 13.3 }, cena: 25, udeo: 80 },
   { g: "z", ime: "Ječam",              cp: 11,  lys: 0.38, mc: 0.40, thr: 0.36, trp: 0.13, me: { s: 12.6, z: 11.3, r: 12.8 }, cena: 24, udeo: 20 },
   { g: "z", ime: "Pšenica",            cp: 12,  lys: 0.33, mc: 0.47, thr: 0.35, trp: 0.15, me: { s: 13.8, z: 12.8, r: 13.4 }, cena: 27, udeo: 0 },
   { g: "z", ime: "Tritikale",          cp: 11,  lys: 0.38, mc: 0.45, thr: 0.35, trp: 0.13, me: { s: 13.5, z: 12.6, r: 13.0 }, cena: 24, udeo: 0 },
+  { g: "z", ime: "Stočno brašno",      cp: 15,  lys: 0.60, mc: 0.55, thr: 0.48, trp: 0.20, me: { s: 12.0, z: 10.0, r: 11.5 }, cena: 22, udeo: 0 },
+  { g: "z", ime: "Pšenične mekinje",   cp: 15.5,lys: 0.60, mc: 0.57, thr: 0.50, trp: 0.22, me: { s: 9.4,  z: 6.9,  r: 10.0 }, cena: 18, udeo: 0 },
   { g: "p", ime: "Sojina sačma",       cp: 44,  lys: 2.80, mc: 1.30, thr: 1.75, trp: 0.60, me: { s: 13.0, z: 9.8,  r: 13.6 }, cena: 70, udeo: 70 },
   { g: "p", ime: "Suncokretova sačma", cp: 33,  lys: 1.15, mc: 1.35, thr: 1.20, trp: 0.40, me: { s: 9.5,  z: 7.0,  r: 10.4 }, cena: 35, udeo: 30 },
   { g: "p", ime: "Sojin griz",         cp: 36,  lys: 2.20, mc: 1.05, thr: 1.40, trp: 0.48, me: { s: 16.0, z: 14.0, r: 15.0 }, cena: 65, udeo: 0 },
@@ -352,6 +364,13 @@ const AK = [
 // Fill amino acids missing from older saved data: library value by name, else estimate from protein
 function dopuni(st) {
   const lib = HRANIVA();
+  if (!st.dopunjeno2) {
+    lib.forEach((l, i) => { if (!st.hraniva.some(h => h.ime === l.ime)) {
+      const j = st.hraniva.map(h => h.g).lastIndexOf(l.g);
+      st.hraniva.splice(j < 0 ? st.hraniva.length : j + 1, 0, { ...l, udeo: 0 });
+    } });
+    st.dopunjeno2 = true;
+  }
   st.hraniva.forEach(h => {
     const l = lib.find(x => x.ime === h.ime);
     const est = { lys: 0.045, mc: 0.035, thr: 0.038, trp: 0.012 };
@@ -363,7 +382,7 @@ function dopuni(st) {
   if (!st.premixak) st.premixak = { lys: num(st.premixlys), mc: 0, thr: 0, trp: 0 };
   return st;
 }
-const DEFAULT = () => ({ vrsta: "svinje", kat: "porast", cilj: 16, sarza: 100, premix: 3, premixcp: 0, premixak: { lys: 0, mc: 0, thr: 0, trp: 0 }, premixcena: 180, ceneak: CENE_AK(), hraniva: HRANIVA() });
+const DEFAULT = () => ({ vrsta: "svinje", kat: "porast", cilj: 16, sarza: 100, premix: 3, premixcp: 0, premixak: { lys: 0, mc: 0, thr: 0, trp: 0 }, premixcena: 180, ceneak: CENE_AK(), hraniva: HRANIVA(), dopunjeno2: true });
 // Example prices in din/kg; the user overwrites them with their own
 function CENE_AK() { return { lys: 300, mc: 550, thr: 350, trp: 2500 }; }
 const KEY = "receptura-v2", KEY_LISTA = "receptura-lista-v1";
@@ -609,7 +628,10 @@ document.addEventListener("click", e => {
   if (t.dataset.vrsta) {
     track("vrsta-" + t.dataset.vrsta);
     if (t.dataset.vrsta === S.vrsta) return;
-    S.vrsta = t.dataset.vrsta; S.kat = V().kat[0].id; postaviKategoriju(); renderPolja(); rerender();
+    const bez = podrazumevano(S, S.vrsta);
+    S.vrsta = t.dataset.vrsta;
+    if (bez) S.hraniva.forEach(h => { h.udeo = UDELI[S.vrsta][h.ime] || 0; });
+    S.kat = V().kat[0].id; postaviKategoriju(); renderPolja(); rerender();
   }
   else if (t.dataset.del !== undefined) { S.hraniva.splice(+t.dataset.del, 1); renderGrupe(); renderAkTabela(); rerender(); }
   else if (t.dataset.add) {
@@ -619,7 +641,7 @@ document.addEventListener("click", e => {
     renderGrupe(); renderAkTabela(); rerender();
     const ins = document.querySelectorAll(`#g-${t.dataset.add} input[data-k=ime]`); ins[ins.length - 1]?.select();
   }
-  else if (t.id === "reset") { const v = S.vrsta; S = DEFAULT(); S.vrsta = v; S.kat = V().kat[0].id; postaviKategoriju(); renderPolja(); rerender(); }
+  else if (t.id === "reset") { const v = S.vrsta; S = DEFAULT(); S.vrsta = v; S.hraniva = HRANIVA(v); S.kat = V().kat[0].id; postaviKategoriju(); renderPolja(); rerender(); }
   else if (t.id === "sacuvaj") {
     const ime = $("ime-rec").value.trim() || `${V().naziv} · ${K().naziv}`;
     const i = LISTA.findIndex(x => x.ime === ime);
