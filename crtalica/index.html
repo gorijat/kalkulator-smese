@@ -1039,8 +1039,8 @@ async function askClaude(lvl, refBlob, photoBlob){
   const prompt = `Ti si nežan i veseo učitelj crtanja za dečaka Maksima, koji ima 6 godina.
 Prva slika je uzor: ${lvl.name}. Glavni delovi: ${lvl.parts}.
 Druga slika je fotografija dečjeg crteža na papiru, slikana telefonom (može biti ukošena, tamna, sa senkom ili delom stola).
-Proceni da li se na crtežu prepoznaje ${lvl.name} i koliko glavnih delova ima. Budi blag: crtež deteta ne mora biti uredan, simetričan ni isti kao uzor, i boje nisu bitne.
-Ako je papir prazan ili je nacrtano nešto sasvim drugo, "prepoznato" je false.
+Proceni koliko glavnih delova ima crtež. Budi veoma blag: crtež deteta ne mora biti uredan, simetričan ni isti kao uzor, i boje nisu bitne. Svaki pokušaj koji makar malo liči na ${lvl.name} ili ima bar jedan glavni deo računa se kao uspeh.
+"prepoznato" je false samo ako je papir prazan ili na slici uopšte nema crteža.
 "ocena": 3 ako ima skoro sve glavne delove, 2 ako ima bar polovinu, 1 ako se jedva prepoznaje.
 "pohvala": jedna kratka, konkretna rečenica pohvale za Maksima (ne počinji sa \"Bravo\") (pomeni nešto što je stvarno nacrtao), srpski latinicom, bez reči "pogrešno" ili "loše".
 "savet": jedna kratka rečenica šta još može da doda (samo ako nešto bitno nedostaje, inače prazan string), srpski latinicom.
@@ -1087,7 +1087,7 @@ $('#pFile').addEventListener('change', async e => {
     if(!res){
       const s = localScore(refC, photo);
       if(s == null) res = {pass:false, stars:0, praise:'Ne vidim crtež na slici.', tip:'Slikaj papir izbliza, da crtež bude veliki i da ima dovoljno svetla.', by:'local'};
-      else { const pass = s >= .5; res = {pass, stars: s >= .72 ? 3 : s >= .6 ? 2 : 1,
+      else { const pass = s >= .3; res = {pass, stars: s >= .6 ? 3 : s >= .45 ? 2 : 1,
         praise: pass ? `Tvoj crtež liči na ${lvl.acc}!` : 'Lepo si se potrudio!',
         tip: pass ? '' : `Pogledaj korake još jednom i nacrtaj ${lvl.acc} veće, preko celog papira.`, by:'local'}; }
     }
