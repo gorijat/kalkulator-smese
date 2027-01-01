@@ -261,13 +261,14 @@ const val = it => {
 
 // --- calculation -------------------------------------------------------
 // Pearson square on protein: premix fixed first, then cereals vs protein feeds; inside a group by weight w.
-function racunaj() {
+function racunajSa(mult) {
   const k = K(), T = S.ciljRucno != null ? S.ciljRucno : k.cp, B = Math.max(num(S.sarza) || 0, 0);
   const sve = S.imam.map(it => ({ it, v: val(it) }));
   const nepoznato = sve.filter(x => !isFinite(x.v.cp));
   const ok = sve.filter(x => isFinite(x.v.cp) && (x.v.g === "m" ? x.v.pct > 0 : x.v.w > 0));
-  const grupa = g => { const xs = ok.filter(x => x.v.g === g); const sum = xs.reduce((a, x) => a + x.v.w, 0);
-    return { xs, sum, cp: sum ? xs.reduce((a, x) => a + x.v.w * x.v.cp, 0) / sum : 0 }; };
+  const wt = x => x.v.g === "z" ? x.v.w * mult(x.v) : x.v.w;
+  const grupa = g => { const xs = ok.filter(x => x.v.g === g); const sum = xs.reduce((a, x) => a + wt(x), 0);
+    return { xs, sum, cp: sum ? xs.reduce((a, x) => a + wt(x) * x.v.cp, 0) / sum : 0 }; };
   const M = ok.filter(x => x.v.g === "m"), Z = grupa("z"), P = grupa("p");
   const p = M.reduce((a, x) => a + x.v.pct, 0) / 100, cpM = M.reduce((a, x) => a + x.v.pct / 100 * x.v.cp, 0);
   const R = 1 - p, Tn = R > 0 ? (T - cpM) / R : NaN;
@@ -279,7 +280,7 @@ function racunaj() {
   if (!P.xs.length || Tn <= Z.cp) { r.stanje = !P.xs.length ? "bez-proteina" : "visak"; }
   else if (Tn > P.cp) { r.stanje = "slab-protein"; r.max = P.cp * R + cpM; return r; }
   else { dP = R * (Tn - Z.cp) / (P.cp - Z.cp); dZ = R - dP; }
-  Z.xs.forEach(x => r.redovi.push({ ...x.v, udio: dZ * x.v.w / Z.sum }));
+  Z.xs.forEach(x => r.redovi.push({ ...x.v, udio: dZ * wt(x) / Z.sum }));
   P.xs.forEach(x => r.redovi.push({ ...x.v, udio: dP * x.v.w / P.sum }));
   M.forEach(x => r.redovi.push({ ...x.v, udio: x.v.pct / 100 }));
   r.cp = r.redovi.reduce((a, x) => a + x.udio * x.cp, 0);
@@ -288,6 +289,35 @@ function racunaj() {
   r.meZna = r.redovi.every(x => (x.g === "m" && !x.kon) || isFinite(x.me));
   r.udeo = id => r.redovi.filter(x => x.l?.id === id).reduce((a, x) => a + x.udio, 0);
   return r;
+}
+// Highest share a feed may take when the calculator shifts the cereals on its own
+function granica(id) {
+  const e = V().e, mlado = K().mlado;
+  if (id === "mekinje") return e === "s" ? (mlado ? 0.05 : 0.15) : e === "z" ? 0.05 : 0.25;
+  if (id === "ovas") return e === "r" ? 1 : mlado ? 0.05 : 0.2;
+  return 1;
+}
+// Protein is hit by the Pearson square; energy by shifting the cereal ratio toward richer or leaner grains.
+// Weights are scaled by exp(t·(ME − mean ME)); the smallest shift that brings ME within 1% of the target wins,
+// otherwise the closest one. Skipped when the farmer set the cereal ratio by hand.
+function racunaj() {
+  const base = racunajSa(() => 1), k = base.k;
+  const zs = base.Z.xs.map(x => x.v);
+  if (base.stanje !== "ok" || !isFinite(k.me) || !base.meZna || zs.length < 2) return base;
+  if (S.imam.some(it => it.w != null && val(it).g === "z")) return base;
+  const sumW = zs.reduce((a, v) => a + v.w, 0), meAvg = zs.reduce((a, v) => a + v.w * v.me, 0) / sumW;
+  if (zs.every(v => Math.abs(v.me - meAvg) < 0.05)) return base;
+  const dev = r => Math.abs(r.me - k.me) / k.me;
+  if (dev(base) <= 0.01) return base;
+  const limOk = (r, r0) => r.redovi.every(x => !x.l || r.udeo(x.l.id) <= Math.max(granica(x.l.id), r0.udeo(x.l.id)) + 1e-9);
+  let best = base;
+  for (let i = 1; i <= 300; i++) for (const t of [i / 100, -i / 100]) {
+    const r = racunajSa(v => Math.exp(t * 1.5 * (v.me - meAvg)));
+    if (r.stanje !== "ok" || !limOk(r, base)) continue;
+    if (dev(r) <= 0.01) { r.podeseno = true; return r; }
+    if (dev(r) < dev(best) - 1e-6) { best = r; best.podeseno = true; }
+  }
+  return best;
 }
 
 // --- rendering ---------------------------------------------------------
@@ -317,7 +347,7 @@ function renderAdv() {
   const redovi = S.imam.map((it, i) => ({ it, i, v: val(it) })).filter(x => x.v.g !== "m" && !x.v.kon);
   $("advbody").innerHTML = `
     <div class="f"><label for="cilj">Protein u smeši</label><input id="cilj" type="number" step="0.5" min="5" max="40" inputmode="decimal" value="${T}"> % <span class="hint">(preporuka za ${esc(k.naziv.toLowerCase())}: ${f(k.cp)}%)</span></div>
-    <p class="hint">„Odnos“ kaže kako se deli grupa: kukuruz 60 i ječam 20 znači da kukuruza ide tri puta više od ječma. Odnos 0 znači da se hranivo ne koristi.</p>
+    <p class="hint">„Odnos“ kaže kako se deli grupa: kukuruz 60 i ječam 20 znači da kukuruza ide tri puta više od ječma. Odnos 0 znači da se hranivo ne koristi. Ako sami promenite odnos žitarica, kalkulator ga više ne podešava prema energiji.</p>
     <table><thead><tr><th>Hranivo</th><th class="kg">Protein %</th><th class="kg">Odnos</th></tr></thead><tbody>
     ${redovi.map(({ it, i, v }) => `<tr><td style="font-size:15px">${esc(v.ime)}</td><td class="kg"><input type="number" step="0.5" min="0" inputmode="decimal" data-i="${i}" data-f="cp" value="${isFinite(v.cp) ? v.cp : ""}" aria-label="Protein, ${esc(v.ime)}"></td><td class="kg"><input type="number" step="5" min="0" inputmode="decimal" data-i="${i}" data-f="w" value="${v.w}" aria-label="Odnos, ${esc(v.ime)}"></td></tr>`).join("")}
     </tbody></table>
@@ -344,6 +374,9 @@ function renderRezultat() {
       </tbody><tfoot><tr><td>Ukupno</td><td class="kg">${f(uk, d)}</td></tr></tfoot></table>`;
     // protein
     const kon = r.redovi.find(x => x.kon);
+    const izbaceno = r.redovi.filter(x => x.g === "z" && x.udio <= 0.0005).map(x => x.ime);
+    const vise = izbaceno.length > 1, spisak = izbaceno.map((x, i) => i ? x.toLowerCase() : x).join(" i ");
+    if (izbaceno.length) m.push(poruka("warn", `${spisak} ${vise ? "ne ulaze" : "ne ulazi"} u ovu smešu.`, `${vise ? "Imaju" : "Ima"} premalo energije za ovu kategoriju, pa ${vise ? "ih" : "ga"} je kalkulator izostavio.`));
     if (r.stanje === "bez-proteina" && r.cp < r.T * 0.97) m.push(poruka("bad", `Fali proteina: smeša ima ${f(r.cp)}%, a za ${kat} treba ${f(r.T)}%.`, kon ? "Povećajte superkoncentrat (proverite deklaraciju za ovu kategoriju) ili dodajte sojinu sačmu." : `Životinje neće dobro napredovati. ${nemaProt}`));
     else if (kon && kon.g === "m" && r.cp > r.T * 1.1) {}
     else if (r.stanje === "visak" || r.stanje === "bez-proteina") m.push(poruka(r.cp > r.T * 1.1 ? "warn" : "ok", `Protein: ${f(r.cp)}%.`, r.P.xs.length ? `Žitarice koje imate već daju dovoljno proteina, pa sačma nije potrebna.` : `Dovoljno za ${kat} (treba ${f(r.T)}%).`));
@@ -356,7 +389,9 @@ function renderRezultat() {
     // energy
     if (isFinite(k.me) && r.meZna) {
       const rel = (r.me - k.me) / k.me;
-      if (rel < -0.03) m.push(poruka("warn", "Smeša je malo slabija u energiji.", `Više kukuruza ili pšenice, a manje ječma, ovsa i mekinja, daje jaču smešu. (${f(r.me, 1)} umesto ${f(k.me, 1)} MJ/kg)`));
+      if (Math.abs(rel) <= 0.03) m.push(poruka("ok", `Energija: ${f(r.me, 1)} MJ/kg, koliko treba.`, r.podeseno ? "Kalkulator je sam odredio odnos žitarica tako da se poklope i protein i energija." : ""));
+      else if (rel < -0.03 && r.Z.xs.length > 1 && !S.imam.some(it => it.w != null)) m.push(poruka("warn", "Smeša je malo slabija u energiji.", `Sa ovim hranivima više ne može. Pomaže sojin griz umesto dela sojine sačme, pšenica ili malo ulja. (${f(r.me, 1)} umesto ${f(k.me, 1)} MJ/kg)`));
+      else if (rel < -0.03) m.push(poruka("warn", "Smeša je malo slabija u energiji.", `Više kukuruza ili pšenice, a manje ječma, ovsa i mekinja, daje jaču smešu. (${f(r.me, 1)} umesto ${f(k.me, 1)} MJ/kg)`));
       else if (rel > 0.03 && V().e === "r") m.push(poruka("warn", "Smeša je jača u energiji od potrebne.", `Deo kukuruza može da se zameni ječmom ili mekinjama. (${f(r.me, 1)} umesto ${f(k.me, 1)} MJ/kg)`));
     } else if (r.redovi.some(x => x.g !== "m" && !isFinite(x.me))) m.push(poruka("warn", "Energiju ne možemo da proverimo.", "Za hranivo koje ste sami upisali ne znamo koliko energije ima."));
     // lysine (pigs and poultry), only when the mix itself is short
