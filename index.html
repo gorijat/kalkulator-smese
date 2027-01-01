@@ -99,8 +99,9 @@ tfoot td { border-bottom: none; border-top: 3px solid var(--ink); font-weight: 7
 .btn:hover { border-color: var(--accent); }
 .toast { font-size: 15px; color: var(--ok); margin: 0; min-height: 1.3em; }
 .empty { color: var(--muted); font-size: 17px; padding: 18px 0; }
-.mobile-only { display: none; font-size: 17px; font-weight: 600; }
-@media (max-width: 880px) { .mobile-only { display: block; } }
+.napravi { width: 100%; border: 0; background: var(--accent); color: #1d2a26; font-family: var(--f-display); font-stretch: 95%; font-weight: 800; font-size: 21px; padding: 16px; border-radius: 10px; margin-top: 6px; }
+.napravi:hover { filter: brightness(1.07); }
+.stale { opacity: 0.35; }
 footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; color: var(--muted); font-size: 14px; display: grid; gap: 6px; }
 footer a, .link { color: var(--accent); }
 @media (max-width: 480px) {
@@ -145,7 +146,7 @@ footer a, .link { color: var(--accent); }
       <div class="choices" id="sarze" role="group" aria-label="Količina"></div>
       <div class="custom"><label for="sarza" class="hint">ili upišite:</label><input id="sarza" type="number" min="1" step="10" inputmode="decimal"><span class="hint">kg</span></div>
 
-      <a class="link mobile-only" href="#h-rez">Pogledajte smešu ↓</a>
+      <button class="napravi" id="napravi" type="button">Napravi smešu</button>
       <details id="adv">
         <summary>Za iskusnije: protein i odnos hraniva</summary>
         <div class="adv" id="advbody"></div>
@@ -157,6 +158,8 @@ footer a, .link { color: var(--accent); }
         <div class="lbl">Smeša za</div>
         <h2 id="h-rez"></h2>
       </div>
+      <p class="empty" id="cekam">Izaberite životinju i ono što imate, pa stisnite <b>Napravi smešu</b>. Tablica će se pojaviti ovde.</p>
+      <p class="msg warn" id="zastarelo" hidden><b>Promenili ste podatke. Stisnite „Napravi smešu“ ponovo.</b></p>
       <div id="tabela"></div>
       <div class="msgs" id="poruke"></div>
       <div class="actions noprint">
@@ -328,7 +331,7 @@ function renderRezultat() {
   const m = [];
   const nemaProt = "Dodajte sojinu sačmu, suncokretovu sačmu, sojin griz ili superkoncentrat.";
   r.nepoznato.forEach(x => m.push(poruka("bad", `Upišite koliko proteina ima „${esc(x.v.ime)}“.`, "Dok ne upišete, ne ulazi u smešu. Podatak piše na deklaraciji ili ga zna prodavac.")));
-  if (r.stanje === "prazno") { $("tabela").innerHTML = `<p class="empty">Kliknite ili upišite šta imate: žitarice (kukuruz, ječam…) i sačmu sa premiksom, ili samo superkoncentrat. Tablica će se pojaviti ovde.</p>`; }
+  if (r.stanje === "prazno") { $("tabela").innerHTML = `<p class="empty">Niste ništa izabrali. Kliknite šta imate: žitarice (kukuruz, ječam…) i sačmu sa premiksom, ili žitarice i superkoncentrat.</p>`; }
   else if (r.stanje === "premiks") { $("tabela").innerHTML = ""; m.push(poruka("bad", "Premiksa je previše.", "Proverite koliko procenata piše na deklaraciji (obično 2–4%, za nosilje oko 8%).")); }
   else if (r.stanje === "bez-zitarica") { $("tabela").innerHTML = ""; m.push(poruka("bad", "Fali žitarica.", "Dodajte kukuruz, ječam, pšenicu ili tritikale. Žitarice daju energiju i čine najveći deo smeše.")); }
   else if (r.stanje === "slab-protein") { $("tabela").innerHTML = ""; m.push(poruka("bad", `Sa ovim hranivima ne može da se dobije ${f(r.T)}% proteina.`, `Najviše što može je ${f(r.max)}%. Dodajte sojinu sačmu (44% proteina) ili superkoncentrat.`)); }
@@ -369,7 +372,7 @@ function renderRezultat() {
     if (V().napomena) m.push(poruka("warn", V().napomena));
   }
   $("poruke").innerHTML = m.join("");
-  $("stampaj").disabled = $("kopiraj").disabled = !$("tabela").innerHTML;
+  document.querySelector(".result .actions").hidden = !$("tabela").querySelector("table");
   R = r;
 }
 let R = null;
@@ -377,7 +380,19 @@ function kaoTekst() {
   const r = R, d = r.B >= 1000 ? 0 : 1;
   return [`Smeša: ${V().naziv}, ${r.k.naziv.toLowerCase()}, ${f(r.B, 0)} kg`, ...r.redovi.filter(x => x.udio > 0.0005).map(x => `${x.ime}: ${f(x.udio * r.B, d)} kg`), `Protein oko ${f(r.cp)}%`, "Izračunato na smesa.rs"].join("\n");
 }
-const osvezi = () => { save(); renderUnos(); renderRezultat(); };
+// The table is made only on the button; later edits mark it as out of date instead of recalculating
+let gotovo = false;
+function promena() {
+  if (!gotovo) { $("h-rez").textContent = `${V().naziv}, ${K().naziv.toLowerCase()}`; return; }
+  $("zastarelo").hidden = false; $("tabela").classList.add("stale"); $("poruke").classList.add("stale");
+}
+function napravi() {
+  gotovo = true; $("cekam").hidden = true; $("zastarelo").hidden = true;
+  $("tabela").classList.remove("stale"); $("poruke").classList.remove("stale");
+  renderRezultat(); track("klik-napravi-smesu");
+  if (window.matchMedia("(max-width: 880px)").matches) document.querySelector(".result").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+const osvezi = () => { save(); renderUnos(); promena(); };
 
 function dodaj(tekst) {
   const t = String(tekst).trim(); if (!t) return;
@@ -402,19 +417,20 @@ document.addEventListener("click", e => {
   else if (t.dataset.rm !== undefined) { S.imam.splice(+t.dataset.rm, 1); osvezi(); }
   else if (t.dataset.sarza) { S.sarza = +t.dataset.sarza; osvezi(); }
   else if (t.id === "vrati") { S.ciljRucno = null; S.imam.forEach(i => { if (i.id) { i.cp = null; } i.w = null; }); osvezi(); }
+  else if (t.id === "napravi") napravi();
   else if (t.id === "stampaj") { track("klik-stampaj"); window.print(); }
   else if (t.id === "kopiraj") { track("klik-kopiraj-recepturu"); const p = navigator.clipboard?.writeText(kaoTekst()); p ? p.then(() => flash("Kopirano."), () => flash("Kopiranje nije uspelo.")) : flash("Kopiranje nije podržano."); }
 });
 document.addEventListener("input", e => {
   const t = e.target;
-  if (t.id === "sarza") { S.sarza = num(t.value) > 0 ? num(t.value) : 0; save(); renderRezultat(); $("sarze").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", num(b.dataset.sarza) === S.sarza)); }
-  else if (t.id === "cilj") { S.ciljRucno = isFinite(num(t.value)) && num(t.value) > 0 ? num(t.value) : null; save(); renderRezultat(); }
-  else if (t.dataset.f) { const it = S.imam[+t.dataset.i]; it[t.dataset.f] = t.value === "" ? null : num(t.value); save(); renderRezultat(); }
+  if (t.id === "sarza") { S.sarza = num(t.value) > 0 ? num(t.value) : 0; save(); promena(); $("sarze").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", num(b.dataset.sarza) === S.sarza)); }
+  else if (t.id === "cilj") { S.ciljRucno = isFinite(num(t.value)) && num(t.value) > 0 ? num(t.value) : null; save(); promena(); }
+  else if (t.dataset.f) { const it = S.imam[+t.dataset.i]; it[t.dataset.f] = t.value === "" ? null : num(t.value); save(); promena(); }
 });
 // Re-render the item list after leaving a field, so labels and the red "missing" mark update without stealing focus while typing
 document.addEventListener("change", e => { if (e.target.dataset.f) renderUnos(); });
 $("adv").addEventListener("toggle", renderAdv);
-renderUnos(); renderRezultat();
+renderUnos(); promena(); document.querySelector(".result .actions").hidden = true;
 </script>
 <script data-goatcounter="https://smesa.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
