@@ -158,6 +158,7 @@ footer a, .link { color: var(--accent); }
         <button type="submit">Dodaj</button>
       </form>
       <datalist id="spisak"></datalist>
+      <p class="toast" id="toast" role="status"></p>
       <div id="chips" style="display:grid;gap:10px"></div>
       <div class="have" id="have"></div>
       
@@ -182,18 +183,13 @@ footer a, .link { color: var(--accent); }
       <p class="msg warn" id="zastarelo" hidden><b>Promenili ste podatke. Stisnite „Napravi smešu“ ponovo.</b></p>
       <div id="tabela"></div>
       <div class="msgs" id="poruke"></div>
-      <div class="actions noprint">
-        <button class="btn" id="stampaj" type="button">Odštampaj</button>
-        <button class="btn" id="kopiraj" type="button">Kopiraj kao tekst</button>
-        <p class="toast" id="toast" role="status"></p>
-      </div>
     </section>
   </div>
 </div>
 
 <footer>
   <div>Vrednosti hraniva i preporuke su orijentacione. Za konkretnu smešu važe deklaracija premiksa, analiza zrna i savet stručnjaka.</div>
-  <div>Trebaju vam cene, aminokiseline i tačni udeli? <a href="napredno.html">Napredni kalkulator</a></div>
+  <div><b>Pro verzija uskoro:</b> štampa u PDF, cene vaših hraniva i smeša po najnižoj ceni.</div>
   <div>Sajt broji posete bez kolačića i bez ličnih podataka (GoatCounter).</div>
 </footer>
 
@@ -527,7 +523,7 @@ function odstupanja() {
     if (!l.kon && l.g !== "m" && it.cp != null && isFinite(num(it.cp)) && Math.abs(num(it.cp) - l.cp) > 0.15 * l.cp)
       out.push(["warn", `${l.ime}: upisali ste ${f(num(it.cp))}% proteina, a tablično je ${f(l.cp)}%.`, "Menjajte samo ako imate analizu iz laboratorije. Inače vratite tablične vrednosti, jer pogrešan protein daje smešu sa previše ili premalo proteina."]);
   });
-  if (S.imam.some(it => it.w != null)) out.push(["warn", "Sami ste zadali odnos hraniva.", "Zato kalkulator ne traži najpovoljniju smešu, ne daje tri predloga i ne podešava energiju i aminokiseline. Za naše predloge kliknite „Vrati preporučeno“ u delu Za iskusnije."]);
+  if (S.imam.some(it => it.w != null)) out.push(["warn", "Sami ste zadali odnos hraniva.", "Zato kalkulator ne daje tri opcije i ne podešava energiju i aminokiseline. Za naše tri opcije kliknite „Vrati preporučeno“ u delu Za iskusnije."]);
   return out;
 }
 function poruka(cls, naslov, tekst = "") { return `<div class="msg ${cls}"><b>${naslov}</b>${tekst ? `<span>${tekst}</span>` : ""}</div>`; }
@@ -538,7 +534,7 @@ function poruke(r) {
     const kon = r.redovi.find(x => x.kon && x.udio > 0.0005);
     const izbaceno = r.redovi.filter(x => x.g === "z" && x.udio <= 0.0005).map(x => x.ime);
     const vise = izbaceno.length > 1, imena = izbaceno.map((x, i) => i ? x.toLowerCase() : x), spisak = imena.length > 1 ? imena.slice(0, -1).join(", ") + " i " + imena.at(-1) : imena[0];
-    if (izbaceno.length) m.push(poruka("warn", `${spisak} ${vise ? "ne ulaze" : "ne ulazi"} u ovu smešu.`, r.lp ? "Ne koristi se u ovom predlogu. Ako ga imate dosta, pogledajte ostale predloge." : `${vise ? "Imaju" : "Ima"} premalo energije za ovu kategoriju, pa ${vise ? "ih" : "ga"} je kalkulator izostavio.`));
+    if (izbaceno.length) m.push(poruka("warn", `${spisak} ${vise ? "ne ulaze" : "ne ulazi"} u ovu smešu.`, r.lp ? "Ne koristi se u ovoj opciji. Ako ga imate dosta, pogledajte ostale opcije." : `${vise ? "Imaju" : "Ima"} premalo energije za ovu kategoriju, pa ${vise ? "ih" : "ga"} je kalkulator izostavio.`));
     if (r.stanje === "bez-proteina" && r.cp < r.T * 0.97) m.push(poruka("bad", `Fali proteina: smeša ima ${f(r.cp)}%, a za ${kat} treba ${f(r.T)}%.`, kon ? "Povećajte superkoncentrat (proverite deklaraciju za ovu kategoriju) ili dodajte sojinu sačmu." : `Životinje neće dobro napredovati. ${nemaProt}`));
     else if (kon && kon.g === "m" && r.cp > r.T * 1.1) {}
     else if (r.stanje === "visak" || r.stanje === "bez-proteina") m.push(poruka(r.cp > r.T * 1.1 ? "warn" : "ok", `Protein: ${f(r.cp)}%.`, r.P.xs.length ? `Žitarice koje imate već daju dovoljno proteina, pa sačma nije potrebna.` : `Dovoljno za ${kat} (treba ${f(r.T)}%).`));
@@ -604,28 +600,23 @@ function crtaj() {
       $("tabela").innerHTML = `<table><thead><tr><th>Sipajte</th><th class="kg">kg</th></tr></thead><tbody>
         ${rows.map(x => `<tr><td>${dot(x)}${esc(x.ime)}</td><td class="kg">${f(kg(x), d)}</td></tr>`).join("")}
         </tbody><tfoot><tr><td>Ukupno</td><td class="kg">${f(uk, d)}</td></tr></tfoot></table>`;
-      if (r.stanje === "ok" && !S.imam.some(it => it.w != null)) m.push(poruka("warn", "Sa ovim hranivima moguća je samo jedna smeša.", "Za tri predloga dodajte još jednu žitaricu koju imate (pšenicu, ječam, tritikale…)."));
+      if (r.stanje === "ok" && !S.imam.some(it => it.w != null)) m.push(poruka("warn", "Sa ovim hranivima moguća je samo jedna smeša.", "Za tri opcije dodajte još jednu žitaricu koju imate (pšenicu, ječam, tritikale…)."));
     } else {
       // Comparison table: one column per proposal; tapping a column header picks it for the notes, print and copy
       const idx = r.redovi.map((x, i) => i).filter(i => OPC.some(o => o.r.redovi[i].udio > 0.0005));
       const sel = j => j === IZBOR ? " sel" : " nesel";
-      $("tabela").innerHTML = `<p class="hint noprint" style="margin-bottom:8px">Tri predloga sa istim proteinom i energijom. Izaberite onaj koji vam najviše odgovara prema tome koliko čega imate.</p>
-        <table class="cmp"><thead><tr><th>Sipajte, kg</th>${OPC.map((o, j) => `<th class="kg${sel(j)}"><button type="button" data-opc="${j}" aria-pressed="${j === IZBOR}"><span>${j + 1}</span>${esc(o.naziv)}</button></th>`).join("")}</tr></thead><tbody>
+      $("tabela").innerHTML = `<p class="hint noprint" style="margin-bottom:8px">Tri opcije sa istim proteinom i energijom. Izaberite onu koja vam najviše odgovara prema tome koliko čega imate.</p>
+        <table class="cmp"><thead><tr><th>Sipajte, kg</th>${OPC.map((o, j) => `<th class="kg${sel(j)}"><button type="button" data-opc="${j}" aria-pressed="${j === IZBOR}"><span>${j + 1}</span>Opcija</button></th>`).join("")}</tr></thead><tbody>
         ${idx.map(i => `<tr><td>${dot(r.redovi[i])}${esc(r.redovi[i].ime)}</td>${OPC.map((o, j) => { const u = o.r.redovi[i].udio; return `<td class="kg${sel(j)}">${u > 0.0005 ? f(u * r.B, d) : "–"}</td>`; }).join("")}</tr>`).join("")}
         </tbody><tfoot><tr><td>Ukupno</td>${OPC.map((o, j) => `<td class="kg${sel(j)}">${f(o.r.redovi.reduce((a, x) => a + x.udio * r.B, 0), d)}</td>`).join("")}</tr></tfoot></table>
-        <p class="izabran">Predlog ${IZBOR + 1}: ${esc(OPC[IZBOR].naziv.toLowerCase())}${IZBOR === 0 ? " (najmanje skupih hraniva, a ispunjava preporuke)" : ""}</p>`;
+        <p class="izabran">Izabrana opcija ${IZBOR + 1}</p>`;
     }
     m.push(...odstupanja().map(([c, n, t]) => poruka(c, n, t)), ...poruke(r));
   }
   $("poruke").innerHTML = m.join("");
-  document.querySelector(".result .actions").hidden = !$("tabela").querySelector("table");
   R = r;
 }
 let R = null;
-function kaoTekst() {
-  const r = R, d = r.B >= 1000 ? 0 : 1, naziv = OPC.length > 1 ? ` (predlog ${IZBOR + 1}: ${OPC[IZBOR].naziv.toLowerCase()})` : "";
-  return [`Smeša: ${V().naziv}, ${r.k.naziv.toLowerCase()}, ${f(r.B, 0)} kg${naziv}`, ...r.redovi.filter(x => x.udio > 0.0005).map(x => `${x.ime}: ${f(x.udio * r.B, d)} kg`), `Protein oko ${f(r.cp)}%`, "Izračunato na smesa.rs"].join("\n");
-}
 // The table is made only on the button; later edits mark it as out of date instead of recalculating
 let gotovo = false;
 function promena() {
@@ -666,9 +657,7 @@ document.addEventListener("click", e => {
   else if (t.dataset.sarza) { S.sarza = +t.dataset.sarza; osvezi(); }
   else if (t.id === "vrati") { S.ciljRucno = null; S.premixAK = null; S.imam.forEach(i => { if (i.id) { i.cp = null; } i.w = null; if (i.id === "premiks") i.pct = null; }); osvezi(); }
   else if (t.id === "napravi") napravi();
-  else if (t.dataset.opc) { IZBOR = +t.dataset.opc; crtaj(); track("predlog-" + (IZBOR + 1)); }
-  else if (t.id === "stampaj") { track("klik-stampaj"); window.print(); }
-  else if (t.id === "kopiraj") { track("klik-kopiraj-recepturu"); const p = navigator.clipboard?.writeText(kaoTekst()); p ? p.then(() => flash("Kopirano."), () => flash("Kopiranje nije uspelo.")) : flash("Kopiranje nije podržano."); }
+  else if (t.dataset.opc) { IZBOR = +t.dataset.opc; crtaj(); track("opcija-" + (IZBOR + 1)); }
 });
 document.addEventListener("input", e => {
   const t = e.target;
@@ -680,7 +669,7 @@ document.addEventListener("input", e => {
 // Re-render the item list after leaving a field, so labels and the red "missing" mark update without stealing focus while typing
 document.addEventListener("change", e => { if (e.target.dataset.f) renderUnos(); else if (e.target.id === "cilj" || e.target.dataset.pak) renderAdv(); });
 $("adv").addEventListener("toggle", renderAdv);
-renderUnos(); promena(); document.querySelector(".result .actions").hidden = true;
+renderUnos(); promena();
 </script>
 <script data-goatcounter="https://smesa.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
