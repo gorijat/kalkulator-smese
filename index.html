@@ -461,6 +461,12 @@ function predlozi() {
     const eOk = !isFinite(base.k.me) || !rav.meZna || rav.me >= Math.min(0.97 * base.k.me, prvi.me - 0.25);
     if (uGranicama && eOk && razlicit(rav)) opts.push({ naziv: "Ravnomerno", r: rav });
   }
+  // Still short: the halfway mix between proposals 1 and 2 keeps every linear limit (protein, energy, amino acids, caps)
+  if (opts.length === 2) {
+    const a = opts[0].r.redovi, b = opts[1].r.redovi;
+    const sr = izUdela(base, a.filter(x => x.g !== "m").map((x, i) => ({ ...x, udio: (x.udio + b[i].udio) / 2 })));
+    opts.push({ naziv: "Između 1 i 2", r: sr });
+  }
   return opts;
 }
 
@@ -504,7 +510,7 @@ function poruke(r) {
   const k = r.k, kat = k.naziv.toLowerCase(), m = [];
   const nemaProt = "Dodajte sojinu sačmu, suncokretovu sačmu, sojin griz ili superkoncentrat.";
     // protein
-    const kon = r.redovi.find(x => x.kon);
+    const kon = r.redovi.find(x => x.kon && x.udio > 0.0005);
     const izbaceno = r.redovi.filter(x => x.g === "z" && x.udio <= 0.0005).map(x => x.ime);
     const vise = izbaceno.length > 1, imena = izbaceno.map((x, i) => i ? x.toLowerCase() : x), spisak = imena.length > 1 ? imena.slice(0, -1).join(", ") + " i " + imena.at(-1) : imena[0];
     if (izbaceno.length) m.push(poruka("warn", `${spisak} ${vise ? "ne ulaze" : "ne ulazi"} u ovu smešu.`, r.lp ? "Ne koristi se u ovom predlogu. Ako ga imate dosta, pogledajte ostale predloge." : `${vise ? "Imaju" : "Ima"} premalo energije za ovu kategoriju, pa ${vise ? "ih" : "ga"} je kalkulator izostavio.`));
@@ -525,16 +531,20 @@ function poruke(r) {
       else if (rel < -0.03) m.push(poruka("warn", "Smeša je malo slabija u energiji.", `Više kukuruza ili pšenice, a manje ječma, ovsa i mekinja, daje jaču smešu. (${f(r.me, 1)} umesto ${f(k.me, 1)} MJ/kg)`));
       else if (rel > 0.03 && V().e === "r") m.push(poruka("warn", "Smeša je jača u energiji od potrebne.", `Deo kukuruza može da se zameni ječmom ili mekinjama. (${f(r.me, 1)} umesto ${f(k.me, 1)} MJ/kg)`));
     } else if (r.redovi.some(x => x.g !== "m" && !isFinite(x.me))) m.push(poruka("warn", "Energiju ne možemo da proverimo.", "Za hranivo koje ste sami upisali ne znamo koliko energije ima."));
-    // lysine (pigs and poultry), only when the mix itself is short
     // amino acids (pigs and poultry) and what we assumed about the premix
     if (V().lizin && k.lys && !kon && r.stanje !== "bez-proteina") {
       const od = odnosi(), pa = premixAK(), fali = AKL.filter(({ k: a }) => r.ak[a] < k.lys * od[a] * 0.895);
       const lista = AKL.map(({ k: a, naziv }) => { const tr = k.lys * od[a], ok = r.ak[a] >= tr * 0.895; return `<li>${ok ? "✓" : "⚠"} ${naziv}: ${f(r.ak[a], 2)}% <small>(treba ${f(tr, 2)}%)</small></li>`; }).join("");
       m.push(`<div class="msg ${fali.length ? "warn" : "ok"}"><b>${fali.length ? "Fali aminokiselina: " + fali.map(x => x.naziv.toLowerCase()).join(", ") + "." : "Aminokiseline: u redu."}</b><ul class="ak">${lista}</ul>${fali.length ? `<span>Tražite premiks sa više ${fali.map(x => x.naziv.toLowerCase().replace("lizin", "lizina").replace("metionin+cistin", "metionina").replace("treonin", "treonina").replace("triptofan", "triptofana")).join(", ")}, ili stavite više sojine sačme.</span>` : ""}</div>`);
-      if (r.M.length) m.push(`<div class="msg pretp"><b>Šta smo pretpostavili o premiksu</b><span>Računali smo da premiks ima bar ${f(pa.lys, 1)}% lizina, ${f(pa.mc, 1)}% metionina, ${f(pa.thr, 1)}% treonina i ${f(pa.trp, 1)}% triptofana, kao i kalcijum, fosfor, so, vitamine i mikroelemente. Uporedite deklaraciju svog premiksa sa ovim brojevima; ako ima manje, smeša neće biti dobra i treba uzeti kvalitetniji premiks.</span>
-        ${r.udeo("psenica") + r.udeo("jecam") + r.udeo("tritikale") > 0.3 ? `<span>Smeša ima dosta ${r.udeo("psenica") >= r.udeo("jecam") ? "pšenice" : "ječma"}: premiks treba da ima enzime (ksilanazu i fitazu), koji pomažu varenju i iskorišćavanju fosfora.</span>` : ""}
-        ${K().id === "nosilje" ? "<span>Za nosilje premiks mora da ima dosta kalcijuma (krečnjak), jer smeša treba da ima 3,5–4% kalcijuma za čvrstu ljusku.</span>" : ""}</div>`);
     }
+
+    // What we assumed about the premix or the superconcentrate
+    const pa = premixAK(), zita = r.udeo("psenica") + r.udeo("jecam") + r.udeo("tritikale");
+    const enzimi = V().e !== "r" && zita > 0.3 ? `<span>Smeša ima dosta ${r.udeo("psenica") >= r.udeo("jecam") ? "pšenice" : "ječma"}: ${kon ? "superkoncentrat" : "premiks"} treba da ima enzime (ksilanazu i fitazu), koji pomažu varenju i iskorišćavanju fosfora.</span>` : "";
+    const nosilje = K().id === "nosilje" ? `<span>Za nosilje ${kon ? "superkoncentrat" : "premiks"} mora da ima dosta kalcijuma (krečnjak), jer smeša treba da ima 3,5–4% kalcijuma za čvrstu ljusku.</span>` : "";
+    if (kon) m.push(`<div class="msg pretp"><b>Šta smo pretpostavili o superkoncentratu</b><span>Računali smo da superkoncentrat ima ${f(kon.cp, 0)}% proteina (možete da promenite kod superkoncentrata, piše na deklaraciji) i da već ima dovoljno aminokiselina (lizin, metionin, treonin, triptofan), kalcijuma, fosfora, soli, vitamina i mikroelemenata za ovu kategoriju. Zato aminokiseline ne proveravamo posebno. Uzmite superkoncentrat baš za ovu kategoriju životinja i uporedite procenat sa deklaracijom.</span>${enzimi}${nosilje}</div>`);
+    else if (r.M.length && V().lizin) m.push(`<div class="msg pretp"><b>Šta smo pretpostavili o premiksu</b><span>Računali smo da premiks ima bar ${f(pa.lys, 1)}% lizina, ${f(pa.mc, 1)}% metionina, ${f(pa.thr, 1)}% treonina i ${f(pa.trp, 1)}% triptofana, kao i kalcijum, fosfor, so, vitamine i mikroelemente. Uporedite deklaraciju svog premiksa sa ovim brojevima; ako ima manje, smeša neće biti dobra i treba uzeti kvalitetniji premiks.</span>${enzimi}${nosilje}</div>`);
+    else if (r.M.length) m.push(`<div class="msg pretp"><b>Šta smo pretpostavili o premiksu</b><span>Računali smo da premiks ima kalcijum, fosfor, so, vitamine A, D i E i mikroelemente za ovu kategoriju${S.vrsta === "ovce" ? ", a za ovce bez dodatog bakra" : ""}. Uzmite premiks baš za ovu vrstu i uporedite procenat sa deklaracijom.</span></div>`);
 
     // fibre-heavy feeds for young or monogastric animals
     const sunc = r.udeo("suncokret"), mek = r.udeo("mekinje");
@@ -568,6 +578,7 @@ function crtaj() {
       $("tabela").innerHTML = `<table><thead><tr><th>Sipajte</th><th class="kg">kg</th></tr></thead><tbody>
         ${rows.map(x => `<tr><td>${dot(x)}${esc(x.ime)}</td><td class="kg">${f(kg(x), d)}</td></tr>`).join("")}
         </tbody><tfoot><tr><td>Ukupno</td><td class="kg">${f(uk, d)}</td></tr></tfoot></table>`;
+      if (r.stanje === "ok" && !S.imam.some(it => it.w != null)) m.push(poruka("warn", "Sa ovim hranivima moguća je samo jedna smeša.", "Za tri predloga dodajte još jednu žitaricu koju imate (pšenicu, ječam, tritikale…)."));
     } else {
       // Comparison table: one column per proposal; tapping a column header picks it for the notes, print and copy
       const idx = r.redovi.map((x, i) => i).filter(i => OPC.some(o => o.r.redovi[i].udio > 0.0005));
