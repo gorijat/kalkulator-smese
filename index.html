@@ -3,686 +3,676 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Besplatan kalkulator smeše za svinje, živinu, goveda i ovce: koliko kg žitarica, sačme i premiksa po šarži, sa proverom proteina i energije.">
-<title>Receptura stočne hrane</title>
+<meta name="description" content="Besplatan kalkulator smeše za svinje, živinu, goveda i ovce. Upišite šta imate (kukuruz, ječam, sačma, premiks), a kalkulator kaže koliko kilograma čega da sipate.">
+<title>Kalkulator smeše za stoku | smesa.rs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,500..800&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
-/* Layout: mill batch ticket. Inputs on the left, the printed-looking receptura on the right; stacks on phones. */
+/* Simple farmer-facing calculator: three numbered steps on the left, the printable mix table on the right; stacks on phones. */
 :root {
-  --bg: #eef1ec;
-  --panel: #ffffff;
-  --ink: #1d2a26;
-  --muted: #5d6b65;
-  --line: #d3dbd5;
-  --accent: #b5841c;      /* barley gold */
-  --accent-soft: #f3e6c4;
-  --grain: #d9a93a;
-  --prot: #3f7d5c;
-  --mix: #7a8a83;
-  --bad: #b23b2e;
-  --bad-soft: #f7dfdb;
-  --ok: #2f7a4f;
+  --bg: #eef1ec; --panel: #ffffff; --ink: #1d2a26; --muted: #5d6b65; --line: #d3dbd5;
+  --accent: #b5841c; --accent-soft: #f3e6c4; --grain: #d9a93a; --prot: #3f7d5c; --mix: #7a8a83;
+  --bad: #b23b2e; --bad-soft: #f7dfdb; --ok: #2f7a4f; --ok-soft: #dcefe3;
   --f-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
   --f-body: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-num: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root {
     --bg: #141a18; --panel: #1d2523; --ink: #e5ebe7; --muted: #9aa8a1; --line: #33403b;
     --accent: #e0b04a; --accent-soft: #3a3120; --grain: #e0b04a; --prot: #6fbf92; --mix: #8c9c95;
-    --bad: #ef7b6c; --bad-soft: #3d2420; --ok: #6fbf92; color-scheme: dark;
+    --bad: #ef7b6c; --bad-soft: #3d2420; --ok: #6fbf92; --ok-soft: #1f3529; color-scheme: dark;
   }
 }
-:root[data-theme="dark"] {
-  --bg: #141a18; --panel: #1d2523; --ink: #e5ebe7; --muted: #9aa8a1; --line: #33403b;
-  --accent: #e0b04a; --accent-soft: #3a3120; --grain: #e0b04a; --prot: #6fbf92; --mix: #8c9c95;
-  --bad: #ef7b6c; --bad-soft: #3d2420; --ok: #6fbf92; color-scheme: dark;
-}
 * { box-sizing: border-box; }
-body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.5; }
-.wrap { max-width: 1180px; margin: 0 auto; padding-inline: 16px; padding-block: 24px 48px; display: grid; gap: 20px; }
-header h1 { font-family: var(--f-display); font-stretch: 85%; font-weight: 800; font-size: clamp(26px, 4vw, 36px); line-height: 1.1; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
-header p { margin: 6px 0 0; color: var(--muted); max-width: 65ch; }
-.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 17px; line-height: 1.5; }
+[hidden] { display: none !important; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 22px 16px 40px; display: grid; gap: 18px; }
+header h1 { font-family: var(--f-display); font-stretch: 85%; font-weight: 800; font-size: clamp(28px, 5vw, 40px); line-height: 1.1; margin: 0; text-wrap: balance; }
+.pro { display: inline-flex; align-items: center; gap: 8px; background: var(--accent); color: #1d2a26; font-family: var(--f-display); font-stretch: 95%; font-weight: 800; font-size: 17px; padding: 7px 14px; border-radius: 999px; margin-bottom: 12px; }
+.pro span { background: #1d2a26; color: #f3e6c4; border-radius: 6px; padding: 1px 7px; letter-spacing: 0.08em; font-size: 14px; }
+header p { margin: 6px 0 0; color: var(--muted); max-width: 60ch; font-size: 18px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 @media (max-width: 880px) { .grid { grid-template-columns: minmax(0, 1fr); } }
-.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 16px; min-width: 0; }
-.label { font-family: var(--f-display); font-stretch: 110%; font-weight: 600; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
-h2 { font-family: var(--f-display); font-stretch: 90%; font-weight: 700; font-size: 18px; margin: 0; }
-.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-.field { display: grid; gap: 4px; min-width: 0; }
-.field.wide { grid-column: 1 / -1; }
-label.l { font-size: 13px; color: var(--muted); }
-input, select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; width: 100%; min-width: 0; }
-input[type=number] { font-family: var(--f-num); font-size: 14px; font-variant-numeric: tabular-nums; }
-input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.unit { position: relative; }
-.unit input { padding-right: 34px; }
-.unit span { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 13px; pointer-events: none; }
-.hint { font-size: 12.5px; color: var(--muted); margin: 0; }
-.group { display: grid; gap: 8px; }
-.group-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.ing { display: grid; grid-template-columns: minmax(0, 1fr) 84px 76px 32px; gap: 6px; align-items: center; }
-.ing.head { font-size: 12px; color: var(--muted); }
-.ing.head span:nth-child(2), .ing.head span:nth-child(3) { text-align: right; padding-right: 4px; }
-button { font: inherit; cursor: pointer; border-radius: 6px; }
-.del { border: 1px solid transparent; background: transparent; color: var(--muted); width: 32px; height: 34px; font-size: 18px; line-height: 1; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 14px; min-width: 0; }
+.step { display: flex; align-items: center; gap: 10px; }
+.step .n { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--ink); color: var(--panel); display: grid; place-items: center; font-family: var(--f-display); font-weight: 800; font-size: 17px; }
+h2 { font-family: var(--f-display); font-stretch: 90%; font-weight: 700; font-size: 21px; margin: 0; }
+.hint { font-size: 15px; color: var(--muted); margin: 0; }
+button { font: inherit; cursor: pointer; border-radius: 8px; color: var(--ink); }
+input { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100%; min-width: 0; }
+input[type=number] { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+input:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.choices { display: flex; gap: 8px; flex-wrap: wrap; }
+.choices button { border: 1px solid var(--line); background: transparent; padding: 10px 16px; min-height: 46px; font-weight: 600; }
+.choices.big button { font-family: var(--f-display); font-stretch: 95%; font-size: 17px; }
+.choices button[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.addrow { display: flex; gap: 8px; }
+.addrow input { flex: 1 1 auto; font-size: 18px; }
+.addrow button { flex: none; border: 0; background: var(--ink); color: var(--panel); padding: 0 20px; font-weight: 700; font-size: 18px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips button { border: 1px dashed var(--line); background: transparent; padding: 7px 12px; font-size: 15.5px; min-height: 40px; }
+.chips button:hover { border-color: var(--accent); }
+.chips button[aria-pressed="true"] { border-style: solid; border-color: var(--ink); background: var(--ink); color: var(--panel); }
+.have { display: grid; gap: 8px; }
+.item { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 44px; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 8px 8px 8px 12px; }
+.item .nm { font-weight: 600; min-width: 0; }
+.item .nm small { display: block; font-weight: 400; color: var(--muted); font-size: 14px; }
+.item .in { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+.item .in label { display: flex; align-items: center; gap: 6px; }
+.item span.in { gap: 14px; }
+.item .in input { width: 76px; text-align: right; padding: 8px; }
+.item.need { border-color: var(--bad); background: var(--bad-soft); }
+.del { border: 1px solid transparent; background: transparent; color: var(--muted); width: 44px; height: 44px; font-size: 24px; line-height: 1; }
 .del:hover { color: var(--bad); border-color: var(--line); }
-.add { justify-self: start; border: 1px dashed var(--line); background: transparent; color: var(--ink); padding: 6px 12px; font-size: 13.5px; }
-.add:hover { border-color: var(--accent); }
-.reset { border: 1px solid var(--line); background: transparent; color: var(--muted); padding: 6px 12px; font-size: 13px; justify-self: start; }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; display: inline-block; }
+.custom { display: flex; align-items: center; gap: 8px; }
+.custom input { width: 110px; }
+details summary { cursor: pointer; font-size: 15.5px; color: var(--muted); padding-block: 4px; }
+details[open] summary { margin-bottom: 8px; }
+.adv { display: grid; gap: 10px; font-size: 15px; }
+.adv table input { width: 72px; padding: 6px 8px; text-align: right; font-size: 15px; }
+.adv .f { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.adv .f input { width: 90px; }
+input.izm { border: 2px solid var(--bad); background: var(--bad-soft); }
 
-/* ticket */
-.ticket { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); }
-@media (max-width: 880px) { .ticket { position: static; } }
-.ticket-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; border-bottom: 2px solid var(--ink); padding-bottom: 10px; }
-.ticket-head .big { font-family: var(--f-num); font-weight: 600; font-size: 28px; font-variant-numeric: tabular-nums; }
-.status { font-size: 13.5px; padding: 8px 12px; border-radius: 6px; }
-.status.ok { background: var(--accent-soft); color: var(--ink); }
-.status.bad { background: var(--bad-soft); color: var(--bad); }
-.tablewrap { overflow-x: auto; }
+/* result */
+.result { position: sticky; top: 12px; }
+@media (max-width: 880px) { .result { position: static; } }
+.rhead { border-bottom: 3px solid var(--ink); padding-bottom: 10px; }
+.rhead .lbl { font-family: var(--f-display); font-stretch: 110%; font-weight: 600; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.rhead h2 { font-size: 24px; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-th { text-align: left; font-weight: 600; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); padding: 6px 6px; white-space: nowrap; }
-td { padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-td.n, th.n { text-align: right; font-family: var(--f-num); font-size: 13.5px; white-space: nowrap; }
-td.name { display: flex; align-items: center; gap: 8px; }
-tfoot td { border-bottom: none; border-top: 2px solid var(--ink); font-weight: 600; }
-.bar { display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: var(--line); }
-.bar span { display: block; height: 100%; }
-.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
-.legend span { display: inline-flex; align-items: center; gap: 6px; }
-
-/* Pearson square */
-.pearson { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: auto auto auto; gap: 6px 10px; align-items: center; max-width: 420px; }
-.pc { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; display: grid; gap: 0; }
-.pc b { font-family: var(--f-num); font-weight: 600; font-variant-numeric: tabular-nums; font-size: 15px; }
-.pc small { color: var(--muted); font-size: 12px; }
-.pc.center { border-color: var(--accent); background: var(--accent-soft); text-align: center; }
-.pc.right { text-align: right; }
-.pearson .x { color: var(--muted); text-align: center; font-family: var(--f-num); }
-details summary { cursor: pointer; font-size: 13.5px; color: var(--muted); }
-details[open] summary { margin-bottom: 10px; }
-@media (max-width: 480px) {
-  .ing { grid-template-columns: minmax(0, 1fr) 70px 62px 30px; }
-  .ticket-head .big { font-size: 22px; }
-}
-.species { display: flex; gap: 6px; flex-wrap: wrap; }
-.species button { border: 1px solid var(--line); background: transparent; color: var(--ink); padding: 7px 14px; font-family: var(--f-display); font-stretch: 95%; font-weight: 600; font-size: 14px; }
-.species button[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
-.ing { grid-template-columns: minmax(0, 1fr) 70px 70px 64px 64px 30px; }
-.ing.head span:not(:first-child) { text-align: right; padding-right: 4px; }
-.ing.nolys { grid-template-columns: minmax(0, 1fr) 70px 70px 64px 30px; }
-@media (max-width: 480px) {
-  .ing { grid-template-columns: minmax(0, 1fr) 56px 56px 52px 52px 28px; }
-  .ing.nolys { grid-template-columns: minmax(0, 1fr) 60px 60px 56px 28px; }
-  .ing input[type=number] { padding: 6px 5px; font-size: 13px; }
-}
-.checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.chk { border: 1px solid var(--line); border-left: 4px solid var(--mix); border-radius: 6px; padding: 8px 10px; display: grid; gap: 2px; min-width: 0; }
-.chk.good { border-left-color: var(--ok); }
-.chk.warn { border-left-color: var(--accent); }
-.chk.low { border-left-color: var(--bad); }
-.chk b { font-family: var(--f-num); font-weight: 600; font-size: 16px; font-variant-numeric: tabular-nums; }
-.chk small { color: var(--muted); font-size: 12px; }
-.chk p { margin: 2px 0 0; font-size: 12.5px; }
-.saved { display: grid; gap: 6px; }
-.saved-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-block: 6px; }
-.saved-row .nm { flex: 1 1 160px; min-width: 0; }
-.saved-row .nm small { display: block; color: var(--muted); font-size: 12px; }
-.btn { border: 1px solid var(--line); background: transparent; color: var(--ink); padding: 6px 12px; font-size: 13.5px; }
+th { text-align: left; font-weight: 600; font-size: 14px; color: var(--muted); border-bottom: 1px solid var(--line); padding: 6px; }
+td { padding: 10px 6px; border-bottom: 1px solid var(--line); font-size: 19px; }
+td.kg, th.kg { text-align: right; font-family: var(--f-num); white-space: nowrap; }
+td.kg { font-size: 22px; font-weight: 600; }
+td .dot { margin-right: 8px; }
+tfoot td { border-bottom: none; border-top: 3px solid var(--ink); font-weight: 700; }
+.msg { border-radius: 10px; padding: 10px 14px; font-size: 16.5px; display: grid; gap: 2px; }
+.msg b { font-weight: 700; }
+.msg.ok { background: var(--ok-soft); }
+.msg.warn { background: var(--accent-soft); }
+.msg.bad { background: var(--bad-soft); color: var(--ink); border-left: 5px solid var(--bad); }
+.msgs { display: grid; gap: 8px; }
+.msg ul.ak { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 2px 14px; font-size: 15.5px; }
+.msg ul.ak small { color: var(--muted); }
+.msg.pretp { background: transparent; border: 1px solid var(--line); font-size: 15px; gap: 6px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn { border: 1px solid var(--line); background: transparent; padding: 10px 16px; font-size: 16px; min-height: 46px; }
 .btn:hover { border-color: var(--accent); }
-.btn.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); }
-.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.row input { flex: 1 1 180px; width: auto; }
-.ing { grid-template-columns: minmax(0, 1fr) 64px 60px 64px 58px 30px; }
+.toast { font-size: 15px; color: var(--ok); margin: 0; min-height: 1.3em; }
+.empty { color: var(--muted); font-size: 17px; padding: 18px 0; }
+.napravi { width: 100%; border: 0; background: var(--accent); color: #1d2a26; font-family: var(--f-display); font-stretch: 95%; font-weight: 800; font-size: 21px; padding: 16px; border-radius: 10px; margin-top: 6px; }
+.napravi:hover { filter: brightness(1.07); }
+.stale { opacity: 0.35; }
+table.cmp td { font-size: 17px; padding: 9px 4px; }
+table.cmp td.kg { font-size: 18px; }
+table.cmp th.kg { vertical-align: bottom; padding: 4px 2px; white-space: normal; }
+table.cmp th button { width: 100%; border: 1px solid var(--line); background: transparent; padding: 6px 6px; font-size: 13.5px; font-weight: 600; line-height: 1.2; display: grid; justify-items: end; gap: 2px; text-align: right; min-height: 44px; }
+table.cmp th button span { font-family: var(--f-display); font-weight: 800; font-size: 18px; }
+table.cmp th button[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+table.cmp td.sel { background: var(--accent-soft); }
+.izabran { margin: 8px 0 0; font-weight: 600; }
+table.cmp th button { overflow-wrap: anywhere; font-family: var(--f-body); }
 @media (max-width: 520px) {
-  .ing { grid-template-columns: repeat(4, minmax(0, 1fr)) 30px; gap: 4px 6px; }
-  .ing > :first-child { grid-column: 1 / -1; }
-  .ing:not(.head) { padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-  .ing.head > :first-child { display: none; }
-  .ing.head span { text-align: left !important; }
+  table.cmp td { font-size: 15px; padding: 8px 3px; }
+  table.cmp td.kg { font-size: 15px; }
+  table.cmp th button { font-size: 11.5px; padding: 4px; }
+  table.cmp td .dot { margin-right: 5px; width: 9px; height: 9px; }
 }
-.cost { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
-.cost b { font-family: var(--f-num); font-weight: 600; font-size: 20px; font-variant-numeric: tabular-nums; }
-.cost small { color: var(--muted); font-size: 12.5px; }
-.aktab td { padding: 4px; }
-.aktab input { width: 64px; padding: 5px 6px; text-align: right; }
-.aktab td.nm { font-size: 13.5px; min-width: 110px; }
-.sup { font-size: 13.5px; display: grid; gap: 4px; }
-.lock { border: 1px dashed var(--accent); border-radius: 6px; padding: 10px 12px; display: grid; gap: 4px; background: var(--accent-soft); grid-column: 1 / -1; }
-.lock .lt { display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.pill { font-family: var(--f-display); font-stretch: 110%; font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; background: var(--ink); color: var(--panel); border-radius: 4px; padding: 2px 6px; }
-.lock p { margin: 0; font-size: 13px; color: var(--muted); }
-input:disabled { opacity: 0.55; cursor: not-allowed; }
-.probar { background: var(--ink); color: var(--panel); border-radius: 10px; padding: 14px 16px; display: grid; gap: 10px; }
-.probar .pt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-family: var(--f-display); font-stretch: 90%; font-weight: 700; font-size: 18px; }
-.probar .pill { background: var(--accent); color: var(--ink); }
-.probar ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px 16px; font-size: 14px; }
-.probar li::before { content: "★ "; color: var(--accent); }
-.probar p { margin: 0; font-size: 13px; opacity: 0.8; }
-.najbtn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; border: 2px solid var(--accent); background: var(--accent-soft); color: var(--ink); padding: 10px 14px; font-family: var(--f-display); font-stretch: 95%; font-weight: 700; font-size: 15px; }
-.najbtn:hover { background: var(--accent); }
-.toast { font-size: 13px; color: var(--ok); min-height: 1.2em; margin: 0; }
-
-[hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%}
-body{margin:0}
+@media print { table.cmp .nesel { display: none; } table.cmp th button { border: 0; } }
+footer { max-width: 1120px; margin: 0 auto; padding: 0 16px 32px; color: var(--muted); font-size: 14px; display: grid; gap: 6px; }
+footer a, .link { color: var(--accent); }
+@media (max-width: 480px) {
+  .item { grid-template-columns: 12px minmax(0, 1fr) 44px; }
+  .item .in { grid-column: 2 / 3; }
+  .item .del { grid-row: 1; grid-column: 3; }
+}
+@media print {
+  body { background: #fff; color: #000; font-size: 14px; }
+  .noprint, header p, footer, .grid > .panel:first-child { display: none !important; }
+  .grid { grid-template-columns: 1fr; }
+  .panel { border: 0; padding: 0; }
+  .msg { background: none !important; border: 1px solid #999; }
+}
 </style>
 </head>
 <body>
-
-
 <div class="wrap">
   <header>
-    <h1>Receptura stočne hrane</h1>
-    <p>Izaberite životinju i kategoriju, unesite hraniva koja imate i koliko premiksa preporučuje proizvođač. Kalkulator izbalansira protein, pa proveri energiju i lizin i kaže koliko kilograma čega ide u šaržu.</p>
+    <div class="pro"><span>PRO</span> verzija uskoro</div>
+    <h1>Koliko čega u smešu?</h1>
+    <p>Izaberite životinju, upišite šta imate u ambaru, i kalkulator će vam reći koliko kilograma čega da sipate.</p>
   </header>
 
-  <section class="probar" id="probar" aria-labelledby="h-pro">
-    <div class="pt"><span class="pill">PRO</span><span id="h-pro">Pro verzija uskoro</span></div>
-    <ul>
-      <li>Izračunaj najpovoljniju smešu po vašim cenama</li>
-      <li>Cena smeše po kilogramu i po šarži</li>
-      <li>Lizin, metionin, treonin i triptofan, sa dodacima</li>
-      <li>Čuvanje receptura pod imenom</li>
-    </ul>
-    <p>Osnovni kalkulator ostaje besplatan.</p>
-  </section>
-
   <div class="grid">
-    <section class="panel" aria-labelledby="h-ulaz">
-      <h2 id="h-ulaz">Ulazni podaci</h2>
-      <div class="species" id="vrsta" role="group" aria-label="Životinja"></div>
-      <div class="fields">
-        <div class="field wide">
-          <label class="l" for="kat">Kategorija</label>
-          <select id="kat"></select>
-        </div>
-        <div class="field">
-          <label class="l" for="cilj">Ciljni sirovi protein</label>
-          <div class="unit"><input id="cilj" type="number" step="0.1" min="0" max="60"><span>%</span></div>
-        </div>
-        <div class="field">
-          <label class="l" for="sarza">Veličina šarže</label>
-          <div class="unit"><input id="sarza" type="number" step="10" min="1"><span>kg</span></div>
-        </div>
-        <div class="field">
-          <label class="l" for="premix">Premiks u smeši</label>
-          <div class="unit"><input id="premix" type="number" step="0.5" min="0" max="50"><span>%</span></div>
-        </div>
-        <div class="field">
-          <label class="l" for="premixcp">Protein u premiksu</label>
-          <div class="unit"><input id="premixcp" type="number" step="0.5" min="0" max="80"><span>%</span></div>
-        </div>
-        <div class="field">
-          <label class="l" for="premixcena">Cena premiksa</label>
-          <div class="unit"><input id="premixcena" type="number" step="5" min="0" style="padding-right:62px"><span>din/kg</span></div>
-        </div>
-      </div>
-      <div class="fields" id="f-premixak"></div>
-      <p class="hint" id="hint-premix"></p>
+    <section class="panel" aria-label="Unos">
+      <div class="step"><span class="n">1</span><h2>Za koga pravite smešu?</h2></div>
+      <div class="choices big" id="vrsta" role="group" aria-label="Životinja"></div>
+      <div class="choices" id="kat" role="group" aria-label="Kategorija"></div>
 
-      <div class="group" id="g-z"></div>
-      <div class="group" id="g-p"></div>
+      <div class="step" style="margin-top:8px"><span class="n">2</span><h2>Šta imate?</h2></div>
+      <form class="addrow" id="addform" autocomplete="off">
+        <label for="novo" class="hint" hidden>Hranivo</label>
+        <input id="novo" list="spisak" placeholder="Upišite, npr. kukuruz, ječam, sačma…" enterkeyhint="done">
+        <button type="submit">Dodaj</button>
+      </form>
+      <datalist id="spisak"></datalist>
+      <p class="toast" id="toast" role="status"></p>
+      <div id="chips" style="display:grid;gap:10px"></div>
+      <div class="have" id="have"></div>
+      
 
-      <details id="ak-box">
-        <summary>Aminokiseline u hranivima (% u hranivu)</summary>
-        <div class="tablewrap"><table class="aktab"><thead><tr><th>Hranivo</th><th class="n">Lizin</th><th class="n">Met+Cis</th><th class="n">Treonin</th><th class="n">Triptofan</th></tr></thead><tbody id="ak-tb"></tbody><tfoot id="ak-tf"></tfoot></table></div>
+      <div class="step" style="margin-top:8px"><span class="n">3</span><h2>Koliko smeše pravite?</h2></div>
+      <div class="choices" id="sarze" role="group" aria-label="Količina"></div>
+      <div class="custom"><label for="sarza" class="hint">ili upišite:</label><input id="sarza" type="number" min="1" step="10" inputmode="decimal"><span class="hint">kg</span></div>
+
+      <button class="napravi" id="napravi" type="button">Napravi smešu</button>
+      <details id="adv">
+        <summary>Za iskusnije: protein i odnos hraniva</summary>
+        <div class="adv" id="advbody"></div>
       </details>
-
-      <p class="hint"><b>Udeo</b> je odnos unutar grupe: kukuruz 80 i ječam 20 znači da su žitarice 80:20. Udeo 0 znači da se hranivo ne koristi. <b>ME</b> je metabolička energija u MJ/kg. <b>Cene</b> su samo primer; upišite svoje cene u dinarima po kilogramu. Vrednosti su tabelarne i orijentacione; analiza vašeg zrna i deklaracija sačme su tačnije.</p>
-      <button class="reset" id="reset" type="button">Vrati podrazumevane vrednosti</button>
     </section>
 
-    <div class="grid-col" style="display:grid;gap:20px;min-width:0">
-      <section class="panel ticket" aria-labelledby="h-rec" aria-live="polite">
-        <div class="ticket-head">
-          <div>
-            <div class="label" id="rec-label">Receptura</div>
-            <h2 id="h-rec"></h2>
-          </div>
-          <div class="big" id="ukupno"></div>
-        </div>
-        <div id="status" class="status"></div>
-        <button class="najbtn" id="najpovoljnija" type="button"><span class="pill">PRO</span>Izračunaj najpovoljniju smešu</button>
-        <p class="toast" id="toast-naj" role="status" style="color:var(--ink)"></p>
-        <div class="tablewrap">
-          <table>
-            <thead><tr><th>Hranivo</th><th class="n">%</th><th class="n">kg</th><th class="n">Protein, kg</th><th class="n" id="th-cena">Cena, din</th></tr></thead>
-            <tbody id="tb"></tbody>
-            <tfoot id="tf"></tfoot>
-          </table>
-        </div>
-        <div class="bar" id="bar" aria-hidden="true"></div>
-        <div class="legend">
-          <span><i class="dot" style="background:var(--grain)"></i>Žitarice</span>
-          <span><i class="dot" style="background:var(--prot)"></i>Proteinski deo</span>
-          <span><i class="dot" style="background:var(--mix)"></i>Premiks i dodaci</span>
-        </div>
-        <div class="cost" id="cost"></div>
-        <div class="checks" id="checks"></div>
-        <div class="sup" id="dodaci"></div>
-        <div class="row">
-          <button class="btn" id="kopiraj" type="button">Kopiraj recepturu kao tekst</button>
-          <p class="toast" id="toast-copy" role="status"></p>
-        </div>
-        <details>
-          <summary>Kako je izračunato (Pirsonov kvadrat)</summary>
-          <div id="pearson"></div>
-        </details>
-      </section>
-
-      <section class="panel" aria-labelledby="h-sac">
-        <h2 id="h-sac">Sačuvane recepture</h2>
-        <div id="sac-body" style="display:grid;gap:10px">
-        <div class="row">
-          <label class="l" for="ime-rec" style="flex-basis:100%">Naziv recepture</label>
-          <input id="ime-rec" placeholder="npr. Tov jesen, kukuruz iz silosa 2">
-          <button class="btn primary" id="sacuvaj" type="button">Sačuvaj</button>
-        </div>
-        <p class="toast" id="toast-save" role="status"></p>
-        <div class="saved" id="lista"></div>
-        <p class="hint">Recepture se čuvaju u ovom pregledaču, na ovom uređaju. Na drugom telefonu ili računaru ih neće biti.</p>
-        </div>
-      </section>
-    </div>
+    <section class="panel result" aria-labelledby="h-rez" aria-live="polite">
+      <div class="rhead">
+        <div class="lbl">Smeša za</div>
+        <h2 id="h-rez"></h2>
+      </div>
+      <p class="empty" id="cekam">Izaberite životinju i ono što imate, pa stisnite <b>Napravi smešu</b>. Tablica će se pojaviti ovde.</p>
+      <p class="msg warn" id="zastarelo" hidden><b>Promenili ste podatke. Stisnite „Napravi smešu“ ponovo.</b></p>
+      <div id="tabela"></div>
+      <div class="msgs" id="poruke"></div>
+    </section>
   </div>
 </div>
 
-
-<footer style="max-width:1180px;margin:0 auto;padding-inline:16px;padding-block:0 32px;color:var(--muted);font-size:12.5px">
-  Vrednosti hraniva i preporuke su orijentacione. Za konkretnu smešu važe deklaracija premiksa, analiza zrna i savet stručnjaka.
-  Sajt broji posete bez kolačića i bez ličnih podataka (GoatCounter).
+<footer>
+  <div>Vrednosti hraniva i preporuke su orijentacione. Za konkretnu smešu važe deklaracija premiksa, analiza zrna i savet stručnjaka.</div>
+  <div>Sajt broji posete bez kolačića i bez ličnih podataka (GoatCounter).</div>
 </footer>
+
 <script>
-// Pro features (prices, amino acids, saved recipes). The public site build sets this to false.
-const PRO = false;
-// Visit counter events (GoatCounter on the public site only; no-op elsewhere)
 const track = name => { try { window.goatcounter?.count?.({ path: name, title: name, event: true }); } catch (e) {} };
-const lock = (naslov, opis) => `<div class="lock"><div class="lt"><span class="pill">PRO</span>${naslov}</div><p>${opis} Dostupno u Pro verziji, uskoro.</p></div>`;
-// Energy column per species group: svinje, živina, preživari (goveda i ovce)
+
+// Targets per category: cp = crude protein %, me = MJ/kg, lys = total lysine %, premix = default premix %. Same values as notes.md.
 const VRSTE = {
-  svinje: { naziv: "Svinje", e: "s", lizin: true, ak: { mc: 0.60, thr: 0.65, trp: 0.18 }, premixHint: "Premiks i protein u premiksu prepišite sa deklaracije. Običan vitaminsko‑mineralni premiks nema protein, a superkoncentrati obično imaju 30–40%. Mnogi premiksi za svinje sadrže i lizin.",
-    kat: [
-      { id: "prestarter", naziv: "Prasad 5–15 kg (prestarter/starter)", cp: 20, me: 14.2, lys: 1.35, premix: 4 },
-      { id: "prasad",     naziv: "Prasad 15–25 kg",   cp: 18, me: 13.8, lys: 1.20, premix: 4 },
-      { id: "porast",     naziv: "Porast 25–60 kg",   cp: 16, me: 13.4, lys: 1.00, premix: 3 },
-      { id: "tov",        naziv: "Tov 60–110 kg",     cp: 14, me: 13.0, lys: 0.80, premix: 2.5 },
-      { id: "suprasne",   naziv: "Krmače suprasne",   cp: 13, me: 12.5, lys: 0.60, premix: 3, ak: { mc: 0.65, thr: 0.75, trp: 0.19 } },
-      { id: "dojare",     naziv: "Krmače dojare",     cp: 17, me: 13.4, lys: 0.95, premix: 3, ak: { mc: 0.55, thr: 0.65, trp: 0.19 } },
-    ] },
-  zivina: { naziv: "Živina", e: "z", lizin: true, ak: { mc: 0.75, thr: 0.67, trp: 0.16 }, premixHint: "Premiks za brojlere je obično 1–4%. Za nosilje se često koristi premiks od 8–10% koji već sadrži krečnjak (kalcijum); proverite deklaraciju.",
-    kat: [
-      { id: "br-starter", naziv: "Brojleri starter (1–10 dana)",  cp: 22,   me: 12.5, lys: 1.30, premix: 4 },
-      { id: "br-grover",  naziv: "Brojleri grover (11–24 dana)",  cp: 20.5, me: 12.9, lys: 1.15, premix: 4 },
-      { id: "br-finiser", naziv: "Brojleri finišer (25+ dana)",   cp: 19,   me: 13.2, lys: 1.03, premix: 3 },
-      { id: "nosilje",    naziv: "Kokoške nosilje",               cp: 16.5, me: 11.5, lys: 0.80, premix: 8, ak: { mc: 0.88, thr: 0.70, trp: 0.21 } },
-    ] },
-  goveda: { naziv: "Goveda", e: "r", lizin: false, premixHint: "Ovo je koncentrat koji ide uz kabastu hranu (seno, silaža). Protein koncentrata zavisi od kabaste hrane: uz kukuruznu silažu treba više, uz lucerku manje. Stočno brašno i pšenične mekinje (oko 15% proteina) daju vlakna i jeftiniju energiju; mekinje držite do oko 20–25% koncentrata.",
-    kat: [
-      { id: "telad",  naziv: "Telad 3–6 meseci (koncentrat)",   cp: 18, me: 12.5, premix: 3 },
-      { id: "junad",  naziv: "Junad u tovu (koncentrat)",       cp: 14, me: 12.0, premix: 3 },
-      { id: "muzare", naziv: "Krave muzare (koncentrat)",       cp: 18, me: 12.0, premix: 3 },
-    ] },
-  ovce: { naziv: "Ovce i koze", e: "r", lizin: false, premixHint: "Ovo je koncentrat koji ide uz kabastu hranu. Za ovce koristite premiks bez dodatog bakra.",
-    kat: [
-      { id: "jagnjad",  naziv: "Jagnjad u tovu (koncentrat)",          cp: 17, me: 12.0, premix: 3 },
-      { id: "laktacija",naziv: "Ovce i koze u laktaciji (koncentrat)", cp: 15, me: 11.5, premix: 3 },
-    ] },
+  svinje: { naziv: "Svinje", e: "s", lizin: true, kat: [
+    { id: "prestarter", naziv: "Prasad 5–15 kg", cp: 20, me: 14.2, lys: 1.35, premix: 4, mlado: true },
+    { id: "prasad",     naziv: "Prasad 15–25 kg", cp: 18, me: 13.8, lys: 1.20, premix: 4, mlado: true },
+    { id: "porast",     naziv: "Porast 25–60 kg", cp: 16, me: 13.4, lys: 1.00, premix: 3 },
+    { id: "tov",        naziv: "Tov 60–110 kg",   cp: 14, me: 13.0, lys: 0.80, premix: 2.5 },
+    { id: "suprasne",   naziv: "Krmače suprasne", cp: 13, me: 12.5, lys: 0.60, premix: 3 },
+    { id: "dojare",     naziv: "Krmače dojare",   cp: 17, me: 13.4, lys: 0.95, premix: 3 },
+  ] },
+  zivina: { naziv: "Živina", e: "z", lizin: true, kat: [
+    { id: "br-starter", naziv: "Pilići 1–10 dana",  cp: 22,   me: 12.5, lys: 1.30, premix: 4, mlado: true },
+    { id: "br-grover",  naziv: "Pilići 11–24 dana", cp: 20.5, me: 12.9, lys: 1.15, premix: 4, mlado: true },
+    { id: "br-finiser", naziv: "Pilići od 25 dana", cp: 19,   me: 13.2, lys: 1.03, premix: 3 },
+    { id: "nosilje",    naziv: "Kokoške nosilje",   cp: 16.5, me: 11.5, lys: 0.80, premix: 8 },
+  ] },
+  goveda: { naziv: "Goveda", e: "r", lizin: false, napomena: "Ovo je koncentrat, ide uz seno ili silažu.", kat: [
+    { id: "telad",  naziv: "Telad 3–6 meseci", cp: 18, me: 12.5, premix: 3 },
+    { id: "junad",  naziv: "Junad u tovu",     cp: 14, me: 12.0, premix: 3 },
+    { id: "muzare", naziv: "Krave muzare",     cp: 18, me: 12.0, premix: 3 },
+  ] },
+  ovce: { naziv: "Ovce i koze", e: "r", lizin: false, napomena: "Ovo je koncentrat, ide uz seno. Za ovce uzmite premiks bez dodatog bakra.", kat: [
+    { id: "jagnjad",   naziv: "Jagnjad u tovu",          cp: 17, me: 12.0, premix: 3 },
+    { id: "laktacija", naziv: "Ovce i koze koje se muzu", cp: 15, me: 11.5, premix: 3 },
+  ] },
 };
-// me: { s: svinje, z: živina, r: preživari } in MJ/kg; amino acids (ukupne) in % of feed
-// Default shares inside a group per species; ruminants get bran and feed flour (fiber, cheaper energy)
-const UDELI = {
-  svinje: { "Kukuruz": 80, "Ječam": 20, "Sojina sačma": 70, "Suncokretova sačma": 30 },
-  zivina: { "Kukuruz": 80, "Ječam": 20, "Sojina sačma": 70, "Suncokretova sačma": 30 },
-  goveda: { "Kukuruz": 60, "Ječam": 10, "Stočno brašno": 15, "Pšenične mekinje": 15, "Sojina sačma": 70, "Suncokretova sačma": 30 },
-  ovce:   { "Kukuruz": 60, "Ječam": 10, "Stočno brašno": 15, "Pšenične mekinje": 15, "Sojina sačma": 70, "Suncokretova sačma": 30 },
-};
-const HRANIVA = (vrsta = "svinje") => HRANIVA0().map(h => ({ ...h, udeo: UDELI[vrsta][h.ime] || 0 }));
-// True if the shares are still the untouched defaults of a species (then a species switch may replace them)
-const podrazumevano = (st, vrsta) => st.hraniva.every(h => num(h.udeo) === (UDELI[vrsta][h.ime] || 0));
-const HRANIVA0 = () => [
-  { g: "z", ime: "Kukuruz",            cp: 8.5, lys: 0.25, mc: 0.36, thr: 0.29, trp: 0.06, me: { s: 14.0, z: 13.8, r: 13.3 }, cena: 25, udeo: 80 },
-  { g: "z", ime: "Ječam",              cp: 11,  lys: 0.38, mc: 0.40, thr: 0.36, trp: 0.13, me: { s: 12.6, z: 11.3, r: 12.8 }, cena: 24, udeo: 20 },
-  { g: "z", ime: "Pšenica",            cp: 12,  lys: 0.33, mc: 0.47, thr: 0.35, trp: 0.15, me: { s: 13.8, z: 12.8, r: 13.4 }, cena: 27, udeo: 0 },
-  { g: "z", ime: "Tritikale",          cp: 11,  lys: 0.38, mc: 0.45, thr: 0.35, trp: 0.13, me: { s: 13.5, z: 12.6, r: 13.0 }, cena: 24, udeo: 0 },
-  { g: "z", ime: "Stočno brašno",      cp: 15,  lys: 0.60, mc: 0.55, thr: 0.48, trp: 0.20, me: { s: 12.0, z: 10.0, r: 11.5 }, cena: 22, udeo: 0 },
-  { g: "z", ime: "Pšenične mekinje",   cp: 15.5,lys: 0.60, mc: 0.57, thr: 0.50, trp: 0.22, me: { s: 9.4,  z: 6.9,  r: 10.0 }, cena: 18, udeo: 0 },
-  { g: "p", ime: "Sojina sačma",       cp: 44,  lys: 2.80, mc: 1.30, thr: 1.75, trp: 0.60, me: { s: 13.0, z: 9.8,  r: 13.6 }, cena: 70, udeo: 70 },
-  { g: "p", ime: "Suncokretova sačma", cp: 33,  lys: 1.15, mc: 1.35, thr: 1.20, trp: 0.40, me: { s: 9.5,  z: 7.0,  r: 10.4 }, cena: 35, udeo: 30 },
-  { g: "p", ime: "Sojin griz",         cp: 36,  lys: 2.20, mc: 1.05, thr: 1.40, trp: 0.48, me: { s: 16.0, z: 14.0, r: 15.0 }, cena: 65, udeo: 0 },
+
+// g: z = energetski deo (žitarice), p = proteinski deo, m = premiks. w = default weight inside its group.
+// lys = total lysine % of feed; me per species group in MJ/kg. a = spellings a farmer may type (without diacritics).
+const LIB = [
+  { id: "kukuruz",   ime: "Kukuruz",            g: "z", cp: 8.5, lys: 0.25, me: { s: 14.0, z: 13.8, r: 13.3 }, w: 60, a: ["kukuruz", "kukuruza", "kuruz", "kukuruz zrno", "kukuruzna prekrupa", "prekrupa"] },
+  { id: "jecam",     ime: "Ječam",              g: "z", cp: 11,  lys: 0.38, me: { s: 12.6, z: 11.3, r: 12.8 }, w: 20, a: ["jecam", "jecma"] },
+  { id: "psenica",   ime: "Pšenica",            g: "z", cp: 12,  lys: 0.33, me: { s: 13.8, z: 12.8, r: 13.4 }, w: 20, a: ["psenica", "psenice", "zito"] },
+  { id: "tritikale", ime: "Tritikale",          g: "z", cp: 11,  lys: 0.38, me: { s: 13.5, z: 12.6, r: 13.0 }, w: 20, a: ["tritikale", "tritikal"] },
+  { id: "ovas",      ime: "Ovas",               g: "z", cp: 11,  lys: 0.45, me: { s: 11.5, z: 11.0, r: 11.8 }, w: 10, a: ["ovas", "zob"] },
+  { id: "brasno",    ime: "Stočno brašno",      g: "z", cp: 15,  lys: 0.60, me: { s: 12.0, z: 10.0, r: 11.5 }, w: 15, a: ["stocno brasno", "brasno"] },
+  { id: "mekinje",   ime: "Pšenične mekinje",   g: "z", cp: 15.5,lys: 0.60, me: { s: 9.4,  z: 6.9,  r: 10.0 }, w: 10, a: ["mekinje", "psenicne mekinje", "trice"] },
+  { id: "soja",      ime: "Sojina sačma",       g: "p", cp: 44,  lys: 2.80, me: { s: 13.0, z: 9.8,  r: 13.6 }, w: 70, a: ["sojina sacma", "soja sacma", "sacma soje", "sojina", "soja", "sacma"] },
+  { id: "suncokret", ime: "Suncokretova sačma", g: "p", cp: 33,  lys: 1.15, me: { s: 9.5,  z: 7.0,  r: 10.4 }, w: 30, a: ["suncokretova sacma", "suncokret", "suncokretova", "sacma suncokreta"] },
+  { id: "griz",      ime: "Sojin griz",         g: "p", cp: 36,  lys: 2.20, me: { s: 16.0, z: 14.0, r: 15.0 }, w: 50, a: ["sojin griz", "griz", "soja griz", "punomasna soja", "ekstrudirana soja"] },
+  { id: "repica",    ime: "Repičina sačma",     g: "p", cp: 34,  lys: 1.90, me: { s: 11.0, z: 8.0,  r: 12.0 }, w: 20, a: ["repicina sacma", "repica", "uljana repica", "sacma repice"] },
+  { id: "grasak",    ime: "Stočni grašak",      g: "p", cp: 22,  lys: 1.55, me: { s: 13.8, z: 11.5, r: 13.5 }, w: 30, a: ["grasak", "stocni grasak", "grah"] },
+  { id: "superkonc", ime: "Superkoncentrat",    g: "p", cp: 35,  lys: 2.40, me: { s: 11.5, z: 9.5,  r: 11.5 }, w: 100, kon: true, a: ["superkoncentrat", "super koncentrat", "koncentrat", "super"] },
+  { id: "premiks",   ime: "Premiks",            g: "m", cp: 0,   lys: 0,    me: { s: 0, z: 0, r: 0 }, w: 0, a: ["premiks", "premix", "vitamini", "vitaminsko mineralni premiks", "vmp"] },
 ];
-// Essential amino acids tracked; dodatak = synthetic source and its purity
-const AK = [
-  { k: "lys", naziv: "Lizin",            dodatak: "L‑lizin HCl",  cist: 0.78 },
-  { k: "mc",  naziv: "Metionin+cistin",  dodatak: "DL‑metionin",  cist: 0.99 },
-  { k: "thr", naziv: "Treonin",          dodatak: "L‑treonin",    cist: 0.98 },
-  { k: "trp", naziv: "Triptofan",        dodatak: "L‑triptofan",  cist: 0.98 },
+// Other essential amino acids (total, % of feed): [met+cis, treonin, triptofan]; same sources as notes.md
+const AKH = { kukuruz: [0.36, 0.29, 0.06], jecam: [0.40, 0.36, 0.13], psenica: [0.47, 0.35, 0.15], tritikale: [0.45, 0.35, 0.13], ovas: [0.50, 0.37, 0.14],
+  brasno: [0.55, 0.48, 0.20], mekinje: [0.57, 0.50, 0.22], soja: [1.30, 1.75, 0.60], suncokret: [1.35, 1.20, 0.40], griz: [1.05, 1.40, 0.48],
+  repica: [1.60, 1.50, 0.45], grasak: [0.52, 0.82, 0.20], superkonc: [1.00, 1.20, 0.35] };
+const AKL = [{ k: "lys", naziv: "Lizin" }, { k: "mc", naziv: "Metionin+cistin" }, { k: "thr", naziv: "Treonin" }, { k: "trp", naziv: "Triptofan" }];
+// Ideal-protein ratios to lysine per category (notes.md)
+const odnosi = () => ({ lys: 1, ...(K().id === "suprasne" ? { mc: 0.65, thr: 0.75, trp: 0.19 } : K().id === "dojare" ? { mc: 0.55, thr: 0.65, trp: 0.19 }
+  : K().id === "nosilje" ? { mc: 0.88, thr: 0.70, trp: 0.21 } : V().e === "z" ? { mc: 0.75, thr: 0.67, trp: 0.16 } : { mc: 0.60, thr: 0.65, trp: 0.18 }) });
+// What we assume a good premix carries, % of the premix (Goran: every premix has at least 6% lysine). Editable under "Za iskusnije".
+const premixAK0 = () => K().id === "nosilje" ? { lys: 6, mc: 4, thr: 1.5, trp: 0.3 } : V().e === "z" ? { lys: 6, mc: 6, thr: 2, trp: 0.5 } : V().e === "s" ? { lys: 6, mc: 2, thr: 2, trp: 0.5 } : { lys: 0, mc: 0, thr: 0, trp: 0 };
+const premixAK = () => { const d = premixAK0(), o = S.premixAK || {}; return Object.fromEntries(AKL.map(({ k }) => [k, o[k] != null ? o[k] : d[k]])); };
+const CHIPS = [
+  ["Žitarice", ["kukuruz", "jecam", "psenica", "tritikale", "ovas", "brasno", "mekinje"]],
+  ["Sačme i drugo sa proteinom", ["soja", "suncokret", "griz", "repica", "grasak"]],
+  ["Premiks ili superkoncentrat (jedno od dva)", ["premiks", "superkonc"]],
 ];
-// Fill amino acids missing from older saved data: library value by name, else estimate from protein
-function dopuni(st) {
-  const lib = HRANIVA();
-  if (!st.dopunjeno2) {
-    lib.forEach((l, i) => { if (!st.hraniva.some(h => h.ime === l.ime)) {
-      const j = st.hraniva.map(h => h.g).lastIndexOf(l.g);
-      st.hraniva.splice(j < 0 ? st.hraniva.length : j + 1, 0, { ...l, udeo: 0 });
-    } });
-    st.dopunjeno2 = true;
-  }
-  st.hraniva.forEach(h => {
-    const l = lib.find(x => x.ime === h.ime);
-    const est = { lys: 0.045, mc: 0.035, thr: 0.038, trp: 0.012 };
-    for (const a of AK) if (h[a.k] === undefined) h[a.k] = l ? l[a.k] : +(num(h.cp) * est[a.k]).toFixed(2);
-  });
-  st.hraniva.forEach(h => { if (h.cena === undefined) { const l = lib.find(x => x.ime === h.ime); h.cena = l ? l.cena : 0; } });
-  if (st.premixcena === undefined) st.premixcena = 180;
-  if (!st.ceneak) st.ceneak = CENE_AK();
-  if (!st.premixak) st.premixak = { lys: num(st.premixlys), mc: 0, thr: 0, trp: 0 };
-  return st;
-}
-const DEFAULT = () => ({ vrsta: "svinje", kat: "porast", cilj: 16, sarza: 100, premix: 3, premixcp: 0, premixak: { lys: 0, mc: 0, thr: 0, trp: 0 }, premixcena: 180, ceneak: CENE_AK(), hraniva: HRANIVA(), dopunjeno2: true });
-// Example prices in din/kg; the user overwrites them with their own
-function CENE_AK() { return { lys: 300, mc: 550, thr: 350, trp: 2500 }; }
-const KEY = "receptura-v2", KEY_LISTA = "receptura-lista-v1";
-const load = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? fb; } catch (e) { return fb; } };
-const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
-let S = load(KEY, null) || DEFAULT();
-if (!VRSTE[S.vrsta] || !Array.isArray(S.hraniva)) S = DEFAULT();
-let LISTA = load(KEY_LISTA, []);
-if (!Array.isArray(LISTA)) LISTA = [];
+const BOJA = { z: "var(--grain)", p: "var(--prot)", m: "var(--mix)" };
 
 const $ = id => document.getElementById(id);
-const num = v => { const x = parseFloat(String(v ?? "").replace(",", ".")); return isFinite(x) ? x : 0; };
-const f = (x, d = 2) => x.toLocaleString("sr-Latn-RS", { minimumFractionDigits: d, maximumFractionDigits: d });
+const num = v => { const x = parseFloat(String(v ?? "").replace(",", ".")); return isFinite(x) ? x : NaN; };
+const f = (x, d = 1) => x.toLocaleString("sr-Latn-RS", { minimumFractionDigits: d, maximumFractionDigits: d });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-dopuni(S);
+const norm = s => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "dj").replace(/\s+/g, " ").trim();
+const lib = id => LIB.find(l => l.id === id);
+const nadji = tekst => { const t = norm(tekst); return LIB.find(l => norm(l.ime) === t || l.a.includes(t)); };
+
+// State: ciljRucno / item fields left null follow the category defaults
+const KEY = "smesa-jednostavno-v1";
+// Premix is always in by default (every mix needs it); the farmer can swap it for a superconcentrate
+const DEF = () => ({ vrsta: "svinje", kat: "porast", sarza: 100, ciljRucno: null, imam: [{ id: "premiks" }], v2: true });
+let S; try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!S || !VRSTE[S.vrsta] || !Array.isArray(S.imam) || S.primer) S = DEF();
+if (!S.v2) { if (!S.imam.some(i => i.id === "premiks" || i.id === "superkonc")) S.imam.unshift({ id: "premiks" }); S.v2 = true; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const V = () => VRSTE[S.vrsta];
 const K = () => V().kat.find(k => k.id === S.kat) || V().kat[0];
-const meOf = h => num(h.me?.[V().e]);
+// Effective values of an item the farmer has: library value unless they overrode it
+const val = it => {
+  const l = it.id ? lib(it.id) : null;
+  const cp = it.cp != null && isFinite(num(it.cp)) ? num(it.cp) : l ? l.cp : NaN;
+  const fiks = it.pct != null && isFinite(num(it.pct)) && num(it.pct) > 0;
+  const g = l ? (l.kon ? (fiks ? "m" : "p") : l.g) : (cp >= 20 ? "p" : "z");
+  return { ime: l ? l.ime : it.ime, l, g, cp, w: it.w != null && isFinite(num(it.w)) ? num(it.w) : l ? l.w : 20,
+    pct: g === "m" ? (fiks || it.pct === 0 ? num(it.pct) : K().premix) : 0,
+    ...(l?.id === "premiks" ? premixAK() : l ? { lys: l.lys, mc: AKH[l.id][0], thr: AKH[l.id][1], trp: AKH[l.id][2] } : { lys: cp * 0.045, mc: cp * 0.035, thr: cp * 0.038, trp: cp * 0.012 }),
+    me: l ? l.me[V().e] : NaN, kon: !!l?.kon };
+};
 
 // --- calculation -------------------------------------------------------
-function izracunaj(s) {
-  const B = Math.max(num(s.sarza), 0);
-  const p = num(s.premix) / 100, cpm = num(s.premixcp), T = num(s.cilj);
-  const grupa = g => {
-    const items = s.hraniva.filter(h => h.g === g && num(h.udeo) > 0);
-    const sum = items.reduce((a, h) => a + num(h.udeo), 0);
-    const cp = sum ? items.reduce((a, h) => a + num(h.udeo) * num(h.cp), 0) / sum : 0;
-    return { items, sum, cp };
-  };
-  const Z = grupa("z"), P = grupa("p");
-  const R = 1 - p;
-  const Tn = R > 0 ? (T - p * cpm) / R : NaN; // target CP of the non‑premix part
-  let greska = null;
-  if (!Z.items.length) greska = "Dodajte bar jednu žitaricu sa udelom većim od 0.";
-  else if (!P.items.length) greska = "Dodajte bar jedno proteinsko hranivo sa udelom većim od 0.";
-  else if (R <= 0) greska = "Premiks ne može biti 100% ili više.";
-  else if (P.cp <= Z.cp) greska = "Proteinski deo mora imati više proteina od žitarica.";
-  else if (Tn < Z.cp) greska = `Cilj od ${f(T,1)}% je niži od onoga što daju same žitarice (${f(Z.cp*R + p*cpm,1)}% sa premiksom). Smanjite protein u žitaricama ili povećajte cilj.`;
-  else if (Tn > P.cp) greska = `Cilj od ${f(T,1)}% je viši nego što proteinski deo može da da (najviše ${f(P.cp*R + p*cpm,1)}%). Dodajte hranivo sa više proteina.`;
-  let delP = 0, delZ = 0;
-  const redovi = [];
-  if (!greska) {
-    delP = R * (Tn - Z.cp) / (P.cp - Z.cp); delZ = R - delP;
-    Z.items.forEach(h => redovi.push({ g: "z", h, ime: h.ime, cp: num(h.cp), udio: delZ * num(h.udeo) / Z.sum }));
-    P.items.forEach(h => redovi.push({ g: "p", h, ime: h.ime, cp: num(h.cp), udio: delP * num(h.udeo) / P.sum }));
-    if (p > 0) redovi.push({ g: "m", ime: "Premiks", cp: cpm, udio: p });
+// Pearson square on protein: premix fixed first, then cereals vs protein feeds; inside a group by weight w.
+function racunajSa(mult) {
+  const k = K(), T = S.ciljRucno != null ? S.ciljRucno : k.cp, B = Math.max(num(S.sarza) || 0, 0);
+  const sve = S.imam.map(it => ({ it, v: val(it) }));
+  const nepoznato = sve.filter(x => !isFinite(x.v.cp));
+  const ok = sve.filter(x => isFinite(x.v.cp) && (x.v.g === "m" ? x.v.pct > 0 : x.v.w > 0));
+  const wt = x => x.v.g === "z" ? x.v.w * mult(x.v) : x.v.w;
+  const grupa = g => { const xs = ok.filter(x => x.v.g === g); const sum = xs.reduce((a, x) => a + wt(x), 0);
+    return { xs, sum, cp: sum ? xs.reduce((a, x) => a + wt(x) * x.v.cp, 0) / sum : 0 }; };
+  const M = ok.filter(x => x.v.g === "m"), Z = grupa("z"), P = grupa("p");
+  const p = M.reduce((a, x) => a + x.v.pct, 0) / 100, cpM = M.reduce((a, x) => a + x.v.pct / 100 * x.v.cp, 0);
+  const R = 1 - p, Tn = R > 0 ? (T - cpM) / R : NaN;
+  const r = { T, B, k, nepoznato, M, Z, P, p, redovi: [], stanje: "ok" };
+  if (!Z.xs.length && !P.xs.length) { r.stanje = "prazno"; return r; }
+  if (R <= 0.05) { r.stanje = "premiks"; return r; }
+  if (!Z.xs.length) { r.stanje = "bez-zitarica"; return r; }
+  let dZ = R, dP = 0;
+  if (!P.xs.length || Tn <= Z.cp) { r.stanje = !P.xs.length ? "bez-proteina" : "visak"; }
+  else if (Tn > P.cp) { r.stanje = "slab-protein"; r.max = P.cp * R + cpM; return r; }
+  else { dP = R * (Tn - Z.cp) / (P.cp - Z.cp); dZ = R - dP; }
+  Z.xs.forEach(x => r.redovi.push({ ...x.v, udio: dZ * wt(x) / Z.sum }));
+  P.xs.forEach(x => r.redovi.push({ ...x.v, udio: dP * x.v.w / P.sum }));
+  M.forEach(x => r.redovi.push({ ...x.v, udio: x.v.pct / 100 }));
+  r.cp = r.redovi.reduce((a, x) => a + x.udio * x.cp, 0);
+  r.me = r.redovi.reduce((a, x) => a + (x.g === "m" && !x.kon ? 0 : x.udio * x.me), 0);
+  r.ak = Object.fromEntries(AKL.map(({ k }) => [k, r.redovi.reduce((a, x) => a + x.udio * x[k], 0)])); r.lys = r.ak.lys;
+  r.meZna = r.redovi.every(x => (x.g === "m" && !x.kon) || isFinite(x.me));
+  r.udeo = id => r.redovi.filter(x => x.l?.id === id).reduce((a, x) => a + x.udio, 0);
+  return r;
+}
+// Highest share a feed may take when the calculator shifts the cereals on its own
+function granica(id) {
+  const e = V().e, mlado = K().mlado;
+  if (id === "mekinje") return e === "s" ? (mlado ? 0.05 : 0.15) : e === "z" ? 0.05 : 0.25;
+  if (id === "ovas") return e === "r" ? 1 : mlado ? 0.05 : 0.2;
+  if (id === "suncokret") return e === "r" ? 1 : mlado ? 0.1 : 0.2;
+  if (id === "repica") return e === "r" ? 0.2 : mlado ? 0.05 : 0.1;
+  if (id === "grasak") return e === "r" ? 1 : 0.3;
+  if (id === "brasno") return e === "z" ? 0.1 : 0.3;
+  if (id === "psenica") return e === "z" ? 0.4 : e === "s" ? 0.7 : 0.5;
+  return 1;
+}
+// Protein is hit by the Pearson square; energy by shifting the cereal ratio toward richer or leaner grains.
+// Weights are scaled by exp(t·(ME − mean ME)); the smallest shift that brings ME within 1% of the target wins,
+// otherwise the closest one. Skipped when the farmer set the cereal ratio by hand.
+function racunaj() {
+  const base = racunajSa(() => 1), k = base.k;
+  const zs = base.Z.xs.map(x => x.v);
+  if (base.stanje !== "ok" || !isFinite(k.me) || !base.meZna || zs.length < 2) return base;
+  if (S.imam.some(it => it.w != null && val(it).g === "z")) return base;
+  const sumW = zs.reduce((a, v) => a + v.w, 0), meAvg = zs.reduce((a, v) => a + v.w * v.me, 0) / sumW;
+  if (zs.every(v => Math.abs(v.me - meAvg) < 0.05)) return base;
+  const dev = r => Math.abs(r.me - k.me) / k.me;
+  if (dev(base) <= 0.01) return base;
+  const limOk = (r, r0) => r.redovi.every(x => !x.l || r.udeo(x.l.id) <= Math.max(granica(x.l.id), r0.udeo(x.l.id)) + 1e-9);
+  let best = base;
+  for (let i = 1; i <= 300; i++) for (const t of [i / 100, -i / 100]) {
+    const r = racunajSa(v => Math.exp(t * 1.5 * (v.me - meAvg)));
+    if (r.stanje !== "ok" || !limOk(r, base)) continue;
+    if (dev(r) <= 0.01) { r.podeseno = true; return r; }
+    if (dev(r) < dev(best) - 1e-6) { best = r; best.podeseno = true; }
   }
-  const me = redovi.reduce((a, x) => a + (x.h ? x.udio * meOf(x.h) : 0), 0);
-  const ak = {};
-  for (const a of AK) ak[a.k] = redovi.reduce((acc, x) => acc + x.udio * (x.h ? num(x.h[a.k]) : num(s.premixak?.[a.k])), 0);
-  return { B, p, cpm, T, Tn, Z, P, delZ, delP, greska, redovi, me, ak, lys: ak.lys };
+  return best;
 }
 
-// --- rendering inputs --------------------------------------------------
-function renderVrsta() {
-  $("vrsta").innerHTML = Object.entries(VRSTE).map(([id, v]) =>
-    `<button type="button" data-vrsta="${id}" aria-pressed="${id === S.vrsta}">${v.naziv}</button>`).join("");
-}
-function renderGrupe() {
-  const cls = "ing";
-  for (const g of ["z", "p"]) {
-    const naslov = g === "z" ? "Žitarice (energetski deo)" : "Proteinski deo";
-    const boja = g === "z" ? "var(--grain)" : "var(--prot)";
-    let html = `<div class="group-head"><i class="dot" style="background:${boja}"></i><span class="label">${naslov}</span></div>
-      <div class="${cls} head"><span>Hranivo</span><span>Protein %</span><span>ME</span><span>din/kg</span><span>Udeo</span><span></span></div>`;
-    S.hraniva.forEach((h, i) => {
-      if (h.g !== g) return;
-      const n = esc(h.ime);
-      html += `<div class="${cls}">
-        <input id="ime-${i}" data-i="${i}" data-k="ime" value="${n}" aria-label="Naziv hraniva">
-        <input id="cp-${i}" data-i="${i}" data-k="cp" type="number" step="0.1" min="0" max="90" value="${h.cp}" aria-label="Protein u ${n}, %">
-        <input id="me-${i}" data-i="${i}" data-k="me" type="number" step="0.1" min="0" max="40" value="${meOf(h)}" aria-label="Energija ${n}, MJ/kg">
-        <input id="ce-${i}" data-i="${i}" data-k="cena" type="number" step="1" min="0" value="${h.cena ?? 0}" aria-label="Cena ${n}, din/kg"${PRO ? "" : ' disabled title="Pro"'}>
-        <input id="ud-${i}" data-i="${i}" data-k="udeo" type="number" step="5" min="0" value="${h.udeo}" aria-label="Udeo ${n} u grupi">
-        <button class="del" type="button" data-del="${i}" aria-label="Ukloni ${n}" title="Ukloni">×</button>
-      </div>`;
-    });
-    html += `<button class="add" type="button" data-add="${g}">+ Dodaj ${g === "z" ? "žitaricu" : "proteinsko hranivo"}</button>`;
-    $("g-" + g).innerHTML = html;
+// Typical prices in din/kg (examples, notes.md) used only to rank the mixes; genitive names for "Više …" labels
+const CENA = { kukuruz: 27, jecam: 24, psenica: 25, tritikale: 24, ovas: 24, brasno: 22, mekinje: 18, soja: 70, suncokret: 35, griz: 65, repica: 38, grasak: 40, superkonc: 90 };
+const GEN = { kukuruz: "kukuruza", jecam: "ječma", psenica: "pšenice", tritikale: "tritikalea", ovas: "ovsa", brasno: "stočnog brašna", mekinje: "mekinja", soja: "sojine sačme", suncokret: "suncokretove sačme", griz: "sojinog griza", repica: "repičine sačme", grasak: "graška", superkonc: "superkoncentrata" };
+
+// Small linear program: minimize c·x subject to rows {a, t: "<=" | ">=" | "=", b}, x ≥ 0. Big‑M simplex, fine for a dozen variables.
+function lp(c, rows) {
+  const n = c.length, BIG = 1e7;
+  rows = rows.map(r => r.b < 0 ? { a: r.a.map(v => -v), t: r.t === "<=" ? ">=" : r.t === ">=" ? "<=" : "=", b: -r.b } : r);
+  const m = rows.length, nS = rows.filter(r => r.t !== "=").length, nA = rows.filter(r => r.t !== "<=").length;
+  const N = n + nS + nA, T = [], cost = [...c, ...Array(nS).fill(0), ...Array(nA).fill(BIG)], basis = [];
+  let s = n, a = n + nS;
+  rows.forEach(r => {
+    const row = Array(N + 1).fill(0); r.a.forEach((v, j) => row[j] = v); row[N] = r.b;
+    if (r.t === "<=") { row[s] = 1; basis.push(s++); }
+    else if (r.t === ">=") { row[s++] = -1; row[a] = 1; basis.push(a++); }
+    else { row[a] = 1; basis.push(a++); }
+    T.push(row);
+  });
+  for (let it = 0; it < 500; it++) {
+    let e = -1, best = -1e-9;
+    for (let j = 0; j < N; j++) { let rc = cost[j]; for (let i = 0; i < m; i++) rc -= cost[basis[i]] * T[i][j]; if (rc < best) { best = rc; e = j; } }
+    if (e < 0) break;
+    let l = -1, ratio = Infinity;
+    for (let i = 0; i < m; i++) if (T[i][e] > 1e-12) { const q = T[i][N] / T[i][e]; if (q < ratio - 1e-12) { ratio = q; l = i; } }
+    if (l < 0) return null;
+    const pv = T[l][e]; for (let j = 0; j <= N; j++) T[l][j] /= pv;
+    for (let i = 0; i < m; i++) if (i !== l && Math.abs(T[i][e]) > 1e-15) { const k = T[i][e]; for (let j = 0; j <= N; j++) T[i][j] -= k * T[l][j]; }
+    basis[l] = e;
   }
-}
-function renderAkTabela() {
-  $("ak-tb").innerHTML = S.hraniva.map((h, i) => `<tr><td class="nm">${esc(h.ime)}</td>${AK.map(a =>
-    `<td class="n"><input id="ak-${a.k}-${i}" data-i="${i}" data-k="${a.k}" type="number" step="0.01" min="0" max="20" value="${h[a.k]}" aria-label="${a.naziv} u ${esc(h.ime)}, %"></td>`).join("")}</tr>`).join("");
-  $("ak-tf").innerHTML = `<tr><td class="nm">Cena dodatka, din/kg<br><small class="hint">${AK.map(a => a.dodatak).join(", ")}</small></td>${AK.map(a =>
-    `<td class="n"><input id="cak-${a.k}" data-cak="${a.k}" type="number" step="10" min="0" value="${S.ceneak[a.k] ?? 0}" aria-label="Cena ${a.dodatak}, din/kg"></td>`).join("")}</tr>`;
-}
-function renderPolja() {
-  renderVrsta();
-  $("kat").innerHTML = V().kat.map(k => `<option value="${k.id}">${k.naziv} · ${k.cp}% SP</option>`).join("");
-  $("kat").value = K().id;
-  for (const id of ["cilj", "sarza", "premix", "premixcp", "premixcena"]) $(id).value = S[id] ?? 0;
-  $("f-premixak").hidden = $("ak-box").hidden = !V().lizin || !PRO;
-  $("premixcena").disabled = !PRO; if (!PRO) $("premixcena").title = "Pro";
-  $("f-premixak").innerHTML = AK.map(a => `<div class="field"><label class="l" for="pak-${a.k}">${a.naziv} u premiksu</label>
-    <div class="unit"><input id="pak-${a.k}" data-pak="${a.k}" type="number" step="0.1" min="0" max="40" value="${S.premixak[a.k] ?? 0}"><span>%</span></div></div>`).join("");
-  renderAkTabela();
-  $("hint-premix").textContent = V().premixHint;
-  renderGrupe();
+  if (basis.some((b, i) => b >= n + nS && T[i][N] > 1e-7)) return null;
+  const x = Array(n).fill(0); basis.forEach((b, i) => { if (b < n) x[b] = T[i][N]; });
+  return x;
 }
 
-// --- rendering result --------------------------------------------------
-const boja = g => g === "z" ? "var(--grain)" : g === "p" ? "var(--prot)" : "var(--mix)";
-// Cost of the batch: ingredients + premix, plus synthetic amino acids added on top
-function cena(r) {
-  const osnovna = r.redovi.reduce((a, x) => a + x.udio * r.B * (x.h ? num(x.h.cena) : num(S.premixcena)), 0);
-  const d = dodaci(r);
-  const dod = d.reduce((a, x) => a + x.kg * num(S.ceneak?.[x.k]), 0);
-  const kg = r.B + d.reduce((a, x) => a + x.kg, 0);
-  return { osnovna, dodaci: dod, ukupno: osnovna + dod, poKg: kg ? (osnovna + dod) / kg : 0 };
+// One mix from the LP. cilj = { max: index } pushes one feed as high as the limits allow, otherwise the cheapest mix.
+// Protein is exact; energy (98–105% of the target), amino acids (≥ 90%, same line as the warning) and feed limits are soft, with heavy penalties.
+function optimum(base, cilj = {}) {
+  const k = base.k, v = [...base.Z.xs, ...base.P.xs].map(x => x.v), n = v.length;
+  const M = base.M.map(x => x.v), R = 1 - base.p;
+  const cpM = M.reduce((a, x) => a + x.pct / 100 * x.cp, 0), meM = M.reduce((a, x) => a + (x.kon ? x.pct / 100 * x.me : 0), 0), lysM = M.reduce((a, x) => a + x.pct / 100 * x.lys, 0);
+  // Each essential amino acid, counting what the premix is assumed to carry, must reach 90% of its target
+  const eOk = base.meZna && isFinite(k.me), lOk = V().lizin && k.lys && !M.some(x => x.kon) && !v.some(x => x.kon), od = odnosi();
+  const caps = v.map((x, i) => ({ i, cap: x.l ? granica(x.l.id) : 1 })).filter(c => c.cap < 1);
+  const extra = (eOk ? 2 : 0) + (lOk ? 4 : 0) + caps.length, N = n + extra;
+  const red = (f, t, b) => ({ a: f, t, b });
+  const z = () => Array(N).fill(0);
+  const c = z(); v.forEach((x, i) => c[i] = x.l ? CENA[x.l.id] ?? 30 : x.g === "z" ? 25 : 50);
+  if (cilj.max != null) c[cilj.max] -= 2000;
+  const rows = [];
+  let a = z(); v.forEach((x, i) => a[i] = 1); rows.push(red(a, "=", R));
+  a = z(); v.forEach((x, i) => a[i] = x.cp); rows.push(red(a, "=", base.T - cpM));
+  let j = n;
+  if (eOk) {
+    a = z(); v.forEach((x, i) => a[i] = x.me); a[j] = 1; rows.push(red(a, ">=", (cilj.meMin ?? 0.98 * k.me) - meM)); c[j++] = 1e4;
+    a = z(); v.forEach((x, i) => a[i] = x.me); a[j] = -1; rows.push(red(a, "<=", (V().e === "r" ? 1.025 : 1.05) * k.me - meM)); c[j++] = 1e4;
+  }
+  if (lOk) AKL.forEach(({ k: ak }) => { const m0 = M.reduce((s0, x) => s0 + x.pct / 100 * x[ak], 0);
+    a = z(); v.forEach((x, i) => a[i] = x[ak]); a[j] = 1; rows.push(red(a, ">=", 0.9 * k.lys * od[ak] - m0)); c[j++] = 4e4; });
+  caps.forEach(cp => { a = z(); a[cp.i] = 1; a[j] = -1; rows.push(red(a, "<=", cp.cap)); c[j++] = 1e5; });
+  // Re-solve without feeds that came out as a pinch (under 1.5%), so nobody has to weigh a pinch of something
+  let x = lp(c, rows);
+  for (let k2 = 0; x && k2 < 6; k2++) {
+    const sitno = v.map((_, i) => i).filter(i => x[i] > 1e-6 && x[i] < 0.015);
+    if (!sitno.length) break;
+    sitno.forEach(i => { const a0 = z(); a0[i] = 1; rows.push(red(a0, "<=", 0)); });
+    x = lp(c, rows) || x;
+  }
+  if (!x) return null;
+  return izUdela(base, v.map((vv, i) => ({ ...vv, udio: Math.max(0, x[i]) })));
 }
-// Synthetic amino acids needed to reach the target, kg per batch
-function preporukaAK(k) {
-  if (!V().lizin || !k.lys) return null;
-  const odnos = k.ak || V().ak;
-  return { lys: k.lys, mc: k.lys * odnos.mc, thr: k.lys * odnos.thr, trp: k.lys * odnos.trp };
+function izUdela(base, redovi) {
+  const r = { ...base, redovi: [...redovi, ...base.M.map(x => ({ ...x.v, udio: x.v.pct / 100 }))], lp: true, podeseno: true };
+  r.cp = r.redovi.reduce((a, x) => a + x.udio * x.cp, 0);
+  r.me = r.redovi.reduce((a, x) => a + (x.g === "m" && !x.kon ? 0 : x.udio * x.me), 0);
+  r.ak = Object.fromEntries(AKL.map(({ k }) => [k, r.redovi.reduce((a, x) => a + x.udio * x[k], 0)])); r.lys = r.ak.lys;
+  r.udeo = id => r.redovi.filter(x => x.l?.id === id).reduce((a, x) => a + x.udio, 0);
+  return r;
 }
-function dodaci(r) {
-  const cilj = preporukaAK(K());
-  if (!cilj || r.greska) return [];
-  return AK.filter(a => r.ak[a.k] < cilj[a.k] * 0.97)
-    .map(a => ({ ...a, kg: (cilj[a.k] - r.ak[a.k]) / 100 * r.B / a.cist }));
+// Up to three mixes: the cheapest good one first, then ones that lean on other feeds the farmer has.
+function predlozi() {
+  const base = racunaj();
+  if (base.stanje !== "ok" || S.imam.some(it => it.w != null)) return [{ naziv: "", r: base }];
+  let prvi = optimum(base);
+  // If the energy target is out of reach, the richest mix would win at any price; allow 0.2 MJ under the best instead
+  if (prvi && isFinite(base.k.me) && prvi.me < 0.98 * base.k.me - 0.01) prvi = optimum(base, { meMin: prvi.me - 0.2 }) || prvi;
+  if (!prvi) return [{ naziv: "", r: base }];
+  const opts = [{ naziv: "Najpovoljniji", r: prvi }];
+  // When the target energy can't be reached at all, the other proposals may sit a little below the best one instead
+  const meMin = isFinite(base.k.me) && prvi.me < 0.98 * base.k.me - 0.01 ? Math.min(prvi.me - 0.05, 0.98 * base.k.me) : undefined;
+  const razlicit = r => opts.every(o => r.redovi.some((x, i) => Math.abs(x.udio - (o.r.redovi[i]?.udio ?? 0)) > 0.015));
+  const v = [...base.Z.xs, ...base.P.xs].map(x => x.v);
+  const kand = v.map((x, i) => ({ x, i })).filter(({ x }) => x.g === "z" || base.P.xs.length > 1)
+    .sort((p, q) => (p.x.g === "z" ? 0 : 1) - (q.x.g === "z" ? 0 : 1) || prvi.redovi[p.i].udio - prvi.redovi[q.i].udio);
+  for (const { x, i } of kand) {
+    if (opts.length >= 3) break;
+    const r = optimum(base, { max: i, meMin });
+    if (r && r.redovi[i].udio > prvi.redovi[i].udio + 0.015 && razlicit(r)) opts.push({ naziv: `Više ${x.l ? GEN[x.l.id] : x.ime.toLowerCase()}`, r });
+  }
+  if (opts.length < 3) {
+    const rav = izUdela(base, base.redovi.filter(x => x.g !== "m"));
+    rav.lp = false; rav.podeseno = base.podeseno;
+    const uGranicama = rav.redovi.every(x => !x.l || x.udio <= granica(x.l.id) + 1e-9);
+    const eOk = !isFinite(base.k.me) || !rav.meZna || rav.me >= Math.min(0.97 * base.k.me, prvi.me - 0.25);
+    if (uGranicama && eOk && razlicit(rav)) opts.push({ naziv: "Ravnomerno", r: rav });
+  }
+  // Still short: the halfway mix between proposals 1 and 2 keeps every linear limit (protein, energy, amino acids, caps)
+  if (opts.length === 2) {
+    const a = opts[0].r.redovi, b = opts[1].r.redovi;
+    const sr = izUdela(base, a.filter(x => x.g !== "m").map((x, i) => ({ ...x, udio: (x.udio + b[i].udio) / 2 })));
+    opts.push({ naziv: "Između 1 i 2", r: sr });
+  }
+  return opts;
 }
-function renderRezultat() {
-  const r = izracunaj(S), k = K(), v = V();
-  $("rec-label").textContent = "Receptura · " + v.naziv;
-  $("h-rec").textContent = `${k.naziv} · ${f(r.T,1)}% proteina`;
-  $("ukupno").textContent = f(r.B, 0) + " kg";
-  const st = $("status");
-  if (r.greska) {
-    st.className = "status bad"; st.textContent = r.greska;
-    $("tb").innerHTML = ""; $("tf").innerHTML = ""; $("bar").innerHTML = ""; $("checks").innerHTML = ""; $("dodaci").innerHTML = ""; $("cost").innerHTML = "";
-  } else {
-    st.className = "status ok";
-    st.innerHTML = `Na ${f(r.B,0)} kg: <b>${f(r.delZ*r.B,1)} kg žitarica</b>, <b>${f(r.delP*r.B,1)} kg proteinskog dela</b> i <b>${f(r.p*r.B,1)} kg premiksa</b>.`;
-    let totP = 0;
-    $("tb").innerHTML = r.redovi.map(x => {
-      const kg = x.udio * r.B, pk = kg * x.cp / 100; totP += pk;
-      const din = kg * (x.h ? num(x.h.cena) : num(S.premixcena));
-      return `<tr><td class="name"><i class="dot" style="background:${boja(x.g)}"></i>${esc(x.ime)}</td>
-        <td class="n">${f(x.udio*100)}</td><td class="n">${f(kg)}</td><td class="n">${f(pk)}</td>${PRO ? `<td class="n">${f(din,0)}</td>` : ""}</tr>`;
-    }).join("");
-    $("tf").innerHTML = `<tr><td>Ukupno · ${f(r.B ? totP / r.B * 100 : 0, 1)}% proteina</td><td class="n">100,00</td><td class="n">${f(r.B)}</td><td class="n">${f(totP)}</td>${PRO ? `<td class="n">${f(cena(r).osnovna,0)}</td>` : ""}</tr>`;
-    $("bar").innerHTML = [["z", r.delZ], ["p", r.delP], ["m", r.p]].filter(x => x[1] > 0)
-      .map(([g, val]) => `<span style="width:${val*100}%;background:${boja(g)}" title="${f(val*100,1)}%"></span>`).join("");
 
-    // energy and lysine checks
-    let html = "";
-    const dE = r.me - k.me, relE = k.me ? dE / k.me : 0;
-    const eCls = Math.abs(relE) <= 0.03 ? "good" : relE < 0 ? "low" : "warn";
-    const eMsg = eCls === "good" ? "U okviru preporuke."
-      : relE < 0 ? "Malo energije. Povećajte udeo kukuruza ili pšenice, ili dodajte malo ulja."
-      : "Više energije od preporuke. Može se zameniti deo kukuruza ječmom.";
-    html += `<div class="chk ${eCls}"><small>Energija (ME)</small><b>${f(r.me,2)} MJ/kg</b><small>preporuka ${f(k.me,1)} · razlika ${dE >= 0 ? "+" : ""}${f(dE,2)}</small><p>${eMsg}</p></div>`;
-    const cilj = preporukaAK(k);
-    if (cilj && !PRO) html += lock("Aminokiseline", "Lizin, metionin+cistin, treonin i triptofan u odnosu na preporuku, i koliko sintetičkih aminokiselina treba dodati.");
-    else if (cilj) for (const a of AK) {
-      const val = r.ak[a.k], c = cilj[a.k];
-      const cls = val >= c * 0.97 ? "good" : val >= c * 0.85 ? "warn" : "low";
-      const extra = a.k === "lys" ? ` · ${f(r.T ? val / r.T * 100 : 0, 1)}% od proteina` : ` · ${f(val / r.ak.lys * 100, 0)}% od lizina`;
-      html += `<div class="chk ${cls}"><small>${a.naziv}</small><b>${f(val,2)}%</b><small>preporuka ${f(c,2)}%${extra}</small><p>${cls === "good" ? "Dovoljno." : `Fali ${f(c - val,2)}%.`}</p></div>`;
+// --- rendering ---------------------------------------------------------
+function renderUnos() {
+  $("vrsta").innerHTML = Object.entries(VRSTE).map(([id, v]) => `<button type="button" data-vrsta="${id}" aria-pressed="${id === S.vrsta}">${v.naziv}</button>`).join("");
+  $("kat").innerHTML = V().kat.map(k => `<button type="button" data-kat="${k.id}" aria-pressed="${k.id === K().id}">${esc(k.naziv)}</button>`).join("");
+  const imaId = new Set(S.imam.map(i => i.id).filter(Boolean));
+  $("spisak").innerHTML = LIB.filter(l => !imaId.has(l.id)).map(l => `<option value="${esc(l.ime)}">`).join("");
+  $("chips").innerHTML = CHIPS.map(([naslov, ids]) => `<div><div class="hint" style="margin-bottom:4px">${naslov}</div><div class="chips">${ids.map(id => `<button type="button" data-dodaj="${id}" aria-pressed="${imaId.has(id)}">${imaId.has(id) ? "✓" : "+"} ${esc(lib(id).ime)}</button>`).join("")}</div></div>`).join("");
+  const red = { z: 0, p: 1, m: 2 };
+  const lista = S.imam.map((it, i) => ({ it, i, v: val(it) })).sort((a, b) => red[a.v.kon ? "m" : a.v.g] - red[b.v.kon ? "m" : b.v.g]);
+  $("have").innerHTML = lista.map(({ it, i, v }) => {
+    let opis, polje = "";
+    if (v.kon) { opis = isFinite(num(it.pct)) && num(it.pct) > 0 ? "vaš % sa deklaracije" : "prazno = kalkulator izračuna koliko"; polje = `<span class="in" style="flex-wrap:wrap;justify-content:flex-end"><label>protein <input type="number" step="1" min="0" max="80" inputmode="decimal" data-i="${i}" data-f="cp" value="${v.cp}" aria-label="Protein u superkoncentratu, %">%</label><label>u smeši <input type="number" step="1" min="0" max="60" inputmode="decimal" data-i="${i}" data-f="pct" value="${v.g === "m" ? v.pct : ""}" placeholder="?" aria-label="Superkoncentrat u smeši, %">%</label></span>`; }
+    else if (v.g === "m") { opis = "uvek ide u smešu: vitamini, minerali, aminokiseline"; polje = `<label class="in">u smeši <input type="number" step="0.5" min="0" max="50" inputmode="decimal" data-i="${i}" data-f="pct" value="${v.pct}" aria-label="Premiks u smeši, %">%</label>`; }
+    else if (!v.l) { opis = isFinite(v.cp) ? `${f(v.cp)}% proteina (vaš podatak)` : "Koliko proteina ima? Piše na deklaraciji."; polje = `<label class="in">protein <input type="number" step="0.5" min="0" max="90" inputmode="decimal" data-i="${i}" data-f="cp" value="${isFinite(v.cp) ? v.cp : ""}" aria-label="Protein u ${esc(v.ime)}, %">%</label>`; }
+    else opis = it.cp != null && Math.abs(num(it.cp) - v.l.cp) > 1e-9 ? `${f(v.cp)}% proteina (vaš podatak, tablično ${f(v.l.cp)}%)` : `oko ${f(v.cp)}% proteina`;
+    return `<div class="item${!isFinite(v.cp) ? " need" : ""}"><i class="dot" style="background:${BOJA[v.kon ? "m" : v.g]}"></i><div class="nm">${esc(v.ime)}<small>${opis}</small></div>${polje}<button class="del" type="button" data-rm="${i}" aria-label="Ukloni ${esc(v.ime)}">×</button></div>`;
+  }).join("") || "";
+  $("sarze").innerHTML = [100, 200, 500, 1000].map(b => `<button type="button" data-sarza="${b}" aria-pressed="${num(S.sarza) === b}">${b} kg</button>`).join("");
+  if (document.activeElement !== $("sarza")) $("sarza").value = S.sarza;
+  renderAdv();
+}
+function renderAdv() {
+  if (!$("adv").open) return;
+  const k = K(), T = S.ciljRucno != null ? S.ciljRucno : k.cp;
+  const redovi = S.imam.map((it, i) => ({ it, i, v: val(it) })).filter(x => x.v.g !== "m" && !x.v.kon);
+  $("advbody").innerHTML = `
+    <div class="f"><label for="cilj">Protein u smeši</label><input id="cilj" type="number" step="0.5" min="5" max="40" inputmode="decimal" value="${T}"${Math.abs(T - k.cp) >= 1 ? ' class="izm"' : ""}> % <span class="hint">${Math.abs(T - k.cp) >= 1 ? `<b style="color:var(--bad)">${T > k.cp ? "Previše" : "Premalo"} proteina!</b> ` : ""}(preporuka za ${esc(k.naziv.toLowerCase())}: ${f(k.cp)}%)</span></div>
+    ${V().lizin ? `<div class="f" style="display:grid;gap:6px"><span>Aminokiseline u premiksu (% u premiksu, piše na deklaraciji):</span><span class="f">${AKL.map(({ k: a, naziv }) => `<label class="f" style="gap:4px">${naziv} <input type="number" step="0.5" min="0" max="40" inputmode="decimal" data-pak="${a}" value="${premixAK()[a]}" style="width:72px"></label>`).join("")}</span></div>` : ""}
+    <p class="hint">„Odnos“ kaže kako se deli grupa: kukuruz 60 i ječam 20 znači da kukuruza ide tri puta više od ječma. Odnos 0 znači da se hranivo ne koristi. Ako sami promenite odnos žitarica, kalkulator ga više ne podešava prema energiji.</p>
+    <table><thead><tr><th>Hranivo</th><th class="kg">Protein %</th><th class="kg">Odnos</th></tr></thead><tbody>
+    ${redovi.map(({ it, i, v }) => `<tr><td style="font-size:15px">${esc(v.ime)}</td><td class="kg"><input type="number" step="0.5" min="0" inputmode="decimal" data-i="${i}" data-f="cp" value="${isFinite(v.cp) ? v.cp : ""}"${v.l && it.cp != null && Math.abs(num(it.cp) - v.l.cp) > 1e-9 ? ' class="izm"' : ""} aria-label="Protein, ${esc(v.ime)}"></td><td class="kg"><input type="number" step="5" min="0" inputmode="decimal" data-i="${i}" data-f="w" value="${v.w}"${it.w != null ? ' class="izm"' : ""} aria-label="Odnos, ${esc(v.ime)}"></td></tr>`).join("")}
+    </tbody></table>
+    <button class="btn" type="button" id="vrati">Vrati preporučeno</button>`;
+}
+
+// Consequences of a protein level far from the recommendation, in plain words per species
+function proteinPosledice(cp, prep) {
+  const e = V().e, vise = cp > prep, kat = K().naziv.toLowerCase();
+  if (vise) return `Za ${kat} preporuka je ${f(prep)}%. Višak proteina životinja ne iskoristi, nego ga izbaci kroz mokraću: to je bacanje para, jer je sačma najskuplji deo smeše. ` +
+    (e === "s" ? (K().mlado ? "Kod prasadi višak proteina izaziva proliv. " : "Svinje od toga ne rastu brže, a u štali je više amonijaka i vlage, što škodi plućima. ") :
+     e === "z" ? "Pilići i kokoške od toga ne napreduju bolje, a prostirka je vlažnija i ima više amonijaka. " :
+     K().id === "muzare" ? "Kod krava raste urea u mleku, a mogu da se jave problemi sa plodnošću. " : "Preživari od toga ne napreduju bolje, a jetra i bubrezi imaju više posla. ") + "Vratite preporučenu vrednost.";
+  return `Za ${kat} preporuka je ${f(prep)}%. Sa manje proteina ${e === "z" && K().id === "nosilje" ? "kokoške nose manje jaja" : K().id === "muzare" ? "krave daju manje mleka" : "životinje sporije rastu, a meso je masnije"}, pa se hrana na kraju lošije isplati. Vratite preporučenu vrednost.`;
+}
+// Hand changes that move protein or the protein/energy balance away from our values (Goran: premix amount and amino acids come from the label, no warning). The protein target is handled with the protein note.
+function odstupanja() {
+  const k = K(), out = [];
+  S.imam.forEach(it => {
+    const l = it.id ? lib(it.id) : null; if (!l) return;
+    if (l.kon && it.cp != null && (num(it.cp) < 25 || num(it.cp) > 45))
+      out.push(["warn", `Superkoncentrat sa ${f(num(it.cp))}% proteina je neuobičajen.`, "Obično ima 30–42% proteina. Proverite deklaraciju; pogrešan broj daje pogrešnu smešu."]);
+    if (!l.kon && l.g !== "m" && it.cp != null && isFinite(num(it.cp)) && Math.abs(num(it.cp) - l.cp) > 0.15 * l.cp)
+      out.push(["warn", `${l.ime}: upisali ste ${f(num(it.cp))}% proteina, a tablično je ${f(l.cp)}%.`, "Menjajte samo ako imate analizu iz laboratorije. Inače vratite tablične vrednosti, jer pogrešan protein daje smešu sa previše ili premalo proteina."]);
+  });
+  if (S.imam.some(it => it.w != null)) out.push(["warn", "Sami ste zadali odnos hraniva.", "Zato kalkulator ne daje tri opcije i ne podešava energiju i aminokiseline. Za naše tri opcije kliknite „Vrati preporučeno“ u delu Za iskusnije."]);
+  return out;
+}
+function poruka(cls, naslov, tekst = "") { return `<div class="msg ${cls}"><b>${naslov}</b>${tekst ? `<span>${tekst}</span>` : ""}</div>`; }
+function poruke(r) {
+  const k = r.k, kat = k.naziv.toLowerCase(), m = [];
+  const nemaProt = "Dodajte sojinu sačmu, suncokretovu sačmu, sojin griz ili superkoncentrat.";
+    // protein
+    const kon = r.redovi.find(x => x.kon && x.udio > 0.0005);
+    const izbaceno = r.redovi.filter(x => x.g === "z" && x.udio <= 0.0005).map(x => x.ime);
+    const vise = izbaceno.length > 1, imena = izbaceno.map((x, i) => i ? x.toLowerCase() : x), spisak = imena.length > 1 ? imena.slice(0, -1).join(", ") + " i " + imena.at(-1) : imena[0];
+    if (izbaceno.length) m.push(poruka("warn", `${spisak} ${vise ? "ne ulaze" : "ne ulazi"} u ovu smešu.`, r.lp ? "Ne koristi se u ovoj opciji. Ako ga imate dosta, pogledajte ostale opcije." : `${vise ? "Imaju" : "Ima"} premalo energije za ovu kategoriju, pa ${vise ? "ih" : "ga"} je kalkulator izostavio.`));
+    if (r.stanje === "bez-proteina" && r.cp < r.T * 0.97) m.push(poruka("bad", `Fali proteina: smeša ima ${f(r.cp)}%, a za ${kat} treba ${f(r.T)}%.`, kon ? "Povećajte superkoncentrat (proverite deklaraciju za ovu kategoriju) ili dodajte sojinu sačmu." : `Životinje neće dobro napredovati. ${nemaProt}`));
+    else if (kon && kon.g === "m" && r.cp > r.T * 1.1) {}
+    else if (r.stanje === "visak" || r.stanje === "bez-proteina") m.push(poruka(r.cp > r.T * 1.1 ? "warn" : "ok", `Protein: ${f(r.cp)}%.`, r.P.xs.length ? `Žitarice koje imate već daju dovoljno proteina, pa sačma nije potrebna.` : `Dovoljno za ${kat} (treba ${f(r.T)}%).`));
+    else if (S.ciljRucno != null && Math.abs(S.ciljRucno - k.cp) >= 1) m.push(poruka(S.ciljRucno > k.cp ? "bad" : "warn", S.ciljRucno > k.cp ? `Previše proteina: upisali ste ${f(S.ciljRucno)}%.` : `Premalo proteina: upisali ste ${f(S.ciljRucno)}%.`, proteinPosledice(S.ciljRucno, k.cp)));
+    else m.push(poruka("ok", `Protein: ${f(r.cp)}%, koliko treba za ${kat}.`));
+    if (kon && kon.g === "p") m.push(poruka("warn", `Superkoncentrata ide ${f(kon.udio * 100)}% smeše.`, "Uporedite sa deklaracijom. Ako proizvođač za ovu kategoriju kaže drugi procenat, upišite ga kod superkoncentrata."));
+    if (kon && kon.g === "m" && r.cp > r.T * 1.1) m.push(poruka("warn", `Protein je ${f(r.cp)}%, više nego što treba (${f(r.T)}%).`, proteinPosledice(r.cp, r.T).replace(" Vratite preporučenu vrednost.", "") + " Proverite procenat superkoncentrata na deklaraciji; možda može manje."));
+    // premix
+    if (!r.M.length && !kon) m.push(poruka("warn", "Niste dodali premiks.", "Bez premiksa životinjama fale vitamini i minerali (kalcijum, fosfor, so). Dodajte premiks ili superkoncentrat."));
+    if (kon && r.M.some(x => !x.v.kon)) m.push(poruka("warn", "Imate i premiks i superkoncentrat.", "Superkoncentrat obično već ima vitamine i minerale, pa premiks najčešće ne treba. Proverite deklaraciju."));
+    // energy
+    if (isFinite(k.me) && r.meZna) {
+      const rel = (r.me - k.me) / k.me;
+      if (Math.abs(rel) <= 0.03) m.push(poruka("ok", `Energija: ${f(r.me, 1)} MJ/kg, koliko treba.`, r.podeseno ? "Kalkulator je sam odredio odnos žitarica tako da se poklope i protein i energija." : ""));
+      else if (rel < -0.03 && r.Z.xs.length > 1 && !S.imam.some(it => it.w != null)) m.push(poruka("warn", "Smeša je malo slabija u energiji.", `Sa ovim hranivima više ne može. Pomaže sojin griz umesto dela sojine sačme, pšenica ili malo ulja. (${f(r.me, 1)} umesto ${f(k.me, 1)} MJ/kg)`));
+      else if (rel < -0.03) m.push(poruka("warn", "Smeša je malo slabija u energiji.", `Više kukuruza ili pšenice, a manje ječma, ovsa i mekinja, daje jaču smešu. (${f(r.me, 1)} umesto ${f(k.me, 1)} MJ/kg)`));
+      else if (rel > 0.03 && V().e === "r") m.push(poruka("warn", "Smeša je jača u energiji od potrebne.", `Deo kukuruza može da se zameni ječmom ili mekinjama. (${f(r.me, 1)} umesto ${f(k.me, 1)} MJ/kg)`));
+    } else if (r.redovi.some(x => x.g !== "m" && !isFinite(x.me))) m.push(poruka("warn", "Energiju ne možemo da proverimo.", "Za hranivo koje ste sami upisali ne znamo koliko energije ima."));
+    // amino acids (pigs and poultry) and what we assumed about the premix
+    if (V().lizin && k.lys && !kon && r.stanje !== "bez-proteina") {
+      const od = odnosi(), pa = premixAK(), fali = AKL.filter(({ k: a }) => r.ak[a] < k.lys * od[a] * 0.895);
+      const lista = AKL.map(({ k: a, naziv }) => { const tr = k.lys * od[a], ok = r.ak[a] >= tr * 0.895; return `<li>${ok ? "✓" : "⚠"} ${naziv}: ${f(r.ak[a], 2)}% <small>(treba ${f(tr, 2)}%)</small></li>`; }).join("");
+      m.push(`<div class="msg ${fali.length ? "warn" : "ok"}"><b>${fali.length ? "Fali aminokiselina: " + fali.map(x => x.naziv.toLowerCase()).join(", ") + "." : "Aminokiseline: u redu."}</b><ul class="ak">${lista}</ul>${fali.length ? `<span>Tražite premiks sa više ${fali.map(x => x.naziv.toLowerCase().replace("lizin", "lizina").replace("metionin+cistin", "metionina").replace("treonin", "treonina").replace("triptofan", "triptofana")).join(", ")}, ili stavite više sojine sačme.</span>` : ""}</div>`);
     }
-    $("checks").innerHTML = html;
-    const d = dodaci(r);
-    const c = cena(r);
-    $("cost").className = PRO ? "cost" : "";
-    $("cost").innerHTML = !PRO ? lock("Cena smeše", "Upišite cene hraniva i vidite koliko košta kilogram smeše i cela šarža.") : `<div><div class="label">Cena smeše</div><b>${f(c.poKg,2)} din/kg</b></div>
-      <small>${f(c.ukupno,0)} din za ${f(r.B,0)} kg${c.dodaci > 0 ? `, od toga ${f(c.dodaci,0)} din sintetičke aminokiseline` : ""}</small>`;
-    $("dodaci").innerHTML = !cilj || !PRO ? "" : d.length
-      ? `<div class="label">Dodati na ${f(r.B,0)} kg</div>` + d.map(x => `<div>${x.dodatak}: <b>${f(x.kg, 3)} kg</b> <span class="hint">(${f(x.kg*1000, 0)} g · ${f(x.kg * num(S.ceneak[x.k]),0)} din)</span></div>`).join("")
-        + `<p class="hint">Ili izaberite premiks koji već sadrži ove aminokiseline i upišite ih gore.</p>`
-      : `<p class="hint">Sve esencijalne aminokiseline su u okviru preporuke.</p>`;
+
+    // What we assumed about the premix or the superconcentrate
+    const pa = premixAK(), zita = r.udeo("psenica") + r.udeo("jecam") + r.udeo("tritikale");
+    const enzimi = V().e !== "r" && zita > 0.3 ? `<span>Smeša ima dosta ${r.udeo("psenica") >= r.udeo("jecam") ? "pšenice" : "ječma"}: ${kon ? "superkoncentrat" : "premiks"} treba da ima enzime (ksilanazu i fitazu), koji pomažu varenju i iskorišćavanju fosfora.</span>` : "";
+    const nosilje = K().id === "nosilje" ? `<span>Za nosilje ${kon ? "superkoncentrat" : "premiks"} mora da ima dosta kalcijuma (krečnjak), jer smeša treba da ima 3,5–4% kalcijuma za čvrstu ljusku.</span>` : "";
+    if (kon) m.push(`<div class="msg pretp"><b>Šta smo pretpostavili o superkoncentratu</b><span>Računali smo da superkoncentrat ima ${f(kon.cp, 0)}% proteina (možete da promenite kod superkoncentrata, piše na deklaraciji) i da već ima dovoljno aminokiselina (lizin, metionin, treonin, triptofan), kalcijuma, fosfora, soli, vitamina i mikroelemenata za ovu kategoriju. Zato aminokiseline ne proveravamo posebno. Uzmite superkoncentrat baš za ovu kategoriju životinja i uporedite procenat sa deklaracijom.</span>${enzimi}${nosilje}</div>`);
+    else if (r.M.length && V().lizin) m.push(`<div class="msg pretp"><b>Šta smo pretpostavili o premiksu</b><span>${S.premixAK && AKL.some(({ k: x }) => pa[x] !== premixAK0()[x]) ? "Računali smo sa podacima koje ste upisali: premiks ima" : "Računali smo da premiks ima bar"} ${f(pa.lys, 1)}% lizina, ${f(pa.mc, 1)}% metionina, ${f(pa.thr, 1)}% treonina i ${f(pa.trp, 1)}% triptofana, kao i kalcijum, fosfor, so, vitamine i mikroelemente. Uporedite deklaraciju svog premiksa sa ovim brojevima; ako ima manje, smeša neće biti dobra i treba uzeti kvalitetniji premiks.</span>${enzimi}${nosilje}</div>`);
+    else if (r.M.length) m.push(`<div class="msg pretp"><b>Šta smo pretpostavili o premiksu</b><span>Računali smo da premiks ima kalcijum, fosfor, so, vitamine A, D i E i mikroelemente za ovu kategoriju${S.vrsta === "ovce" ? ", a za ovce bez dodatog bakra" : ""}. Uzmite premiks baš za ovu vrstu i uporedite procenat sa deklaracijom.</span></div>`);
+
+    // fibre-heavy feeds for young or monogastric animals
+    const sunc = r.udeo("suncokret"), mek = r.udeo("mekinje");
+    if (k.mlado && sunc > 0.1) m.push(poruka("warn", "Previše suncokretove sačme za mlade.", "Ima dosta vlakana; za prasad i piliće držite je ispod 10% smeše, a ostatak neka bude sojina sačma."));
+    else if (V().e !== "r" && sunc > 0.2) m.push(poruka("warn", "Dosta suncokretove sačme.", "Preko 20% smeše usporava rast. Deo zamenite sojinom sačmom."));
+    if (V().e === "s" && mek > (k.mlado ? 0.05 : 0.15)) m.push(poruka("warn", "Dosta mekinja za svinje.", `Mekinje imaju malo energije. Držite ih ispod ${k.mlado ? 5 : 15}% smeše.`));
+    if (V().e === "z" && mek > 0.05) m.push(poruka("warn", "Dosta mekinja za živinu.", "Živina slabo koristi mekinje. Držite ih ispod 5% smeše."));
+    if (V().e === "r" && mek > 0.25) m.push(poruka("warn", "Dosta mekinja.", "Držite mekinje do oko 25% koncentrata."));
+    if (V().napomena) m.push(poruka("warn", V().napomena));
+    m.push(`<div class="msg pretp"><b>Pre nego što zamešate</b><span>Žito mora biti suvo i bez buđi. Pšenicu i ječam meljite krupnije, ne u prah. Na novu smešu prelazite postepeno, za 5–7 dana, i životinje moraju stalno imati čistu vodu.</span></div>`);
+  return m;
+}
+let OPC = [], IZBOR = 0;
+function renderRezultat() {
+  OPC = predlozi(); IZBOR = 0; crtaj();
+}
+function crtaj() {
+  const r = OPC[IZBOR].r, k = r.k;
+  $("h-rez").textContent = `${V().naziv}, ${k.naziv.toLowerCase()} · ${f(r.B, 0)} kg`;
+  const m = [];
+  r.nepoznato.forEach(x => m.push(poruka("bad", `Upišite koliko proteina ima „${esc(x.v.ime)}“.`, "Dok ne upišete, ne ulazi u smešu. Podatak piše na deklaraciji ili ga zna prodavac.")));
+  if (r.stanje === "prazno") { $("tabela").innerHTML = `<p class="empty">Niste ništa izabrali. Kliknite šta imate: žitarice (kukuruz, ječam…) i sačmu sa premiksom, ili žitarice i superkoncentrat.</p>`; }
+  else if (r.stanje === "premiks") { $("tabela").innerHTML = ""; m.push(poruka("bad", "Premiksa je previše.", "Proverite koliko procenata piše na deklaraciji (obično 2–4%, za nosilje oko 8%).")); }
+  else if (r.stanje === "bez-zitarica") { $("tabela").innerHTML = ""; m.push(poruka("bad", "Fali žitarica.", "Dodajte kukuruz, ječam, pšenicu ili tritikale. Žitarice daju energiju i čine najveći deo smeše.")); }
+  else if (r.stanje === "slab-protein") { $("tabela").innerHTML = ""; m.push(poruka("bad", `Sa ovim hranivima ne može da se dobije ${f(r.T)}% proteina.`, `Najviše što može je ${f(r.max)}%. Dodajte sojinu sačmu (44% proteina) ili superkoncentrat.`)); }
+  else {
+    const d = r.B >= 1000 ? 0 : 1, kg = x => x.udio * r.B;
+    const dot = x => `<i class="dot" style="background:${BOJA[x.kon ? "m" : x.g]}"></i>`;
+    if (OPC.length === 1) {
+      const rows = r.redovi.filter(x => x.udio > 0.0005), uk = rows.reduce((a, x) => a + kg(x), 0);
+      $("tabela").innerHTML = `<table><thead><tr><th>Sipajte</th><th class="kg">kg</th></tr></thead><tbody>
+        ${rows.map(x => `<tr><td>${dot(x)}${esc(x.ime)}</td><td class="kg">${f(kg(x), d)}</td></tr>`).join("")}
+        </tbody><tfoot><tr><td>Ukupno</td><td class="kg">${f(uk, d)}</td></tr></tfoot></table>`;
+      if (r.stanje === "ok" && !S.imam.some(it => it.w != null)) m.push(poruka("warn", "Sa ovim hranivima moguća je samo jedna smeša.", "Za tri opcije dodajte još jednu žitaricu koju imate (pšenicu, ječam, tritikale…)."));
+    } else {
+      // Comparison table: one column per proposal; tapping a column header picks it for the notes, print and copy
+      const idx = r.redovi.map((x, i) => i).filter(i => OPC.some(o => o.r.redovi[i].udio > 0.0005));
+      const sel = j => j === IZBOR ? " sel" : " nesel";
+      $("tabela").innerHTML = `<p class="hint noprint" style="margin-bottom:8px">Tri opcije sa istim proteinom i energijom. Izaberite onu koja vam najviše odgovara prema tome koliko čega imate.</p>
+        <table class="cmp"><thead><tr><th>Sipajte, kg</th>${OPC.map((o, j) => `<th class="kg${sel(j)}"><button type="button" data-opc="${j}" aria-pressed="${j === IZBOR}"><span>${j + 1}</span>Opcija</button></th>`).join("")}</tr></thead><tbody>
+        ${idx.map(i => `<tr><td>${dot(r.redovi[i])}${esc(r.redovi[i].ime)}</td>${OPC.map((o, j) => { const u = o.r.redovi[i].udio; return `<td class="kg${sel(j)}">${u > 0.0005 ? f(u * r.B, d) : "–"}</td>`; }).join("")}</tr>`).join("")}
+        </tbody><tfoot><tr><td>Ukupno</td>${OPC.map((o, j) => `<td class="kg${sel(j)}">${f(o.r.redovi.reduce((a, x) => a + x.udio * r.B, 0), d)}</td>`).join("")}</tr></tfoot></table>
+        <p class="izabran">Izabrana opcija ${IZBOR + 1}</p>`;
+    }
+    m.push(...odstupanja().map(([c, n, t]) => poruka(c, n, t)), ...poruke(r));
   }
-  renderPearson(r);
+  $("poruke").innerHTML = m.join("");
+  R = r;
 }
-function renderPearson(r) {
-  const pe = $("pearson");
-  if (!r.Z.items.length || !r.P.items.length || !(r.p < 1)) { pe.innerHTML = `<p class="hint">Potrebne su i žitarice i proteinsko hranivo.</p>`; return; }
-  const dZ = r.P.cp - r.Tn, dP = r.Tn - r.Z.cp;
-  pe.innerHTML = `
-    <div class="pearson">
-      <div class="pc"><small>Žitarice (prosek)</small><b>${f(r.Z.cp,2)}%</b></div>
-      <div class="x">↘ ↙</div>
-      <div class="pc right"><small>Delova proteinskog</small><b>${f(dP,2)}</b></div>
-      <div></div>
-      <div class="pc center"><small>Cilj bez premiksa</small><b>${f(r.Tn,2)}%</b></div>
-      <div></div>
-      <div class="pc"><small>Proteinski deo (prosek)</small><b>${f(r.P.cp,2)}%</b></div>
-      <div class="x">↗ ↖</div>
-      <div class="pc right"><small>Delova žitarica</small><b>${f(dZ,2)}</b></div>
-    </div>
-    <p class="hint" style="margin-top:10px">Premiks od ${f(r.p*100,1)}% se odvaja unapred, pa ostali deo smeše mora imati ${f(r.Tn,2)}% proteina.
-    Razlike se ukrštaju: žitarice dobijaju ${f(dZ,2)} delova, proteinski deo ${f(dP,2)} delova
-    ${dZ + dP > 0 ? `(odnos ${f(dZ/(dZ+dP)*100,1)} : ${f(dP/(dZ+dP)*100,1)})` : ""}.</p>`;
+let R = null;
+// The table is made only on the button; later edits mark it as out of date instead of recalculating
+let gotovo = false;
+function promena() {
+  if (!gotovo) { $("h-rez").textContent = `${V().naziv}, ${K().naziv.toLowerCase()}`; return; }
+  $("zastarelo").hidden = false; $("tabela").classList.add("stale"); $("poruke").classList.add("stale");
 }
+function napravi() {
+  gotovo = true; $("cekam").hidden = true; $("zastarelo").hidden = true;
+  $("tabela").classList.remove("stale"); $("poruke").classList.remove("stale");
+  renderRezultat(); track("klik-napravi-smesu");
+  if (window.matchMedia("(max-width: 880px)").matches) document.querySelector(".result").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+const osvezi = () => { save(); renderUnos(); promena(); };
 
-// --- saved recipes -----------------------------------------------------
-function renderLista() {
-  if (!LISTA.length) { $("lista").innerHTML = `<p class="hint">Još nema sačuvanih receptura. Upišite naziv i kliknite Sačuvaj.</p>`; return; }
-  $("lista").innerHTML = LISTA.map((x, i) => {
-    const v = VRSTE[x.s.vrsta], k = v?.kat.find(k => k.id === x.s.kat);
-    return `<div class="saved-row"><div class="nm"><b>${esc(x.ime)}</b><small>${v ? v.naziv : ""} · ${k ? k.naziv : ""} · ${f(num(x.s.sarza),0)} kg · ${new Date(x.t).toLocaleDateString("sr-Latn-RS")}</small></div>
-      <button class="btn" type="button" data-load="${i}">Otvori</button>
-      <button class="btn" type="button" data-rm="${i}" aria-label="Obriši ${esc(x.ime)}">Obriši</button></div>`;
-  }).join("");
+function dodaj(tekst) {
+  const t = String(tekst).trim(); if (!t) return;
+  const l = nadji(t);
+  if (l && S.imam.some(i => i.id === l.id)) { flash(`${l.ime} je već na spisku.`); return; }
+  if (!l && S.imam.some(i => !i.id && norm(i.ime) === norm(t))) { flash("To je već na spisku."); return; }
+  // Premix and superconcentrate replace each other: the superconcentrate already carries vitamins and minerals
+  if (l && (l.id === "premiks" || l.id === "superkonc")) S.imam = S.imam.filter(i => i.id !== (l.id === "premiks" ? "superkonc" : "premiks"));
+  S.imam.push(l ? { id: l.id } : { ime: t.slice(0, 40) });
+  if (!l) track("nepoznato-" + norm(t).slice(0, 30));
+  osvezi();
+  if (!l) setTimeout(() => document.querySelector(`#have input[data-i="${S.imam.length - 1}"]`)?.focus(), 0);
 }
-function flash(id, txt) { const el = $(id); el.textContent = txt; clearTimeout(el._t); el._t = setTimeout(() => el.textContent = "", 2500); }
-function kaoTekst() {
-  const r = izracunaj(S), k = K();
-  if (r.greska) return r.greska;
-  const lines = [`${V().naziv} · ${k.naziv} · ${f(r.T,1)}% proteina · šarža ${f(r.B,0)} kg`];
-  r.redovi.forEach(x => lines.push(`${x.ime}: ${f(x.udio*r.B)} kg (${f(x.udio*100)}%)`));
-  if (PRO) {
-    dodaci(r).forEach(x => lines.push(`+ ${x.dodatak}: ${f(x.kg,3)} kg`));
-    const c = cena(r);
-    lines.push(`Cena: ${f(c.poKg,2)} din/kg, ukupno ${f(c.ukupno,0)} din`);
-  }
-  lines.push(`ME ${f(r.me,2)} MJ/kg` + (V().lizin && PRO ? ", " + AK.map(a => `${a.naziv.toLowerCase()} ${f(r.ak[a.k],2)}%`).join(", ") : ""));
-  return lines.join("\n");
-}
+let tt; function flash(msg) { $("toast").textContent = msg; clearTimeout(tt); tt = setTimeout(() => $("toast").textContent = "", 2500); }
 
-function rerender() { renderRezultat(); store(KEY, S); }
-
-// --- events ------------------------------------------------------------
-function postaviKategoriju() {
-  const k = K(); S.kat = k.id; S.cilj = k.cp; S.premix = k.premix;
-  $("cilj").value = k.cp; $("premix").value = k.premix;
-}
-$("kat").addEventListener("change", e => { S.kat = e.target.value; postaviKategoriju(); rerender(); });
-for (const id of ["cilj", "sarza", "premix", "premixcp", "premixcena"]) $(id).addEventListener("input", e => { S[id] = e.target.value; rerender(); });
-document.addEventListener("input", e => {
-  const t = e.target;
-  if (t.dataset.pak) { S.premixak[t.dataset.pak] = t.value; rerender(); return; }
-  if (t.dataset.cak) { S.ceneak[t.dataset.cak] = t.value; rerender(); return; }
-  if (t.dataset.i === undefined) return;
-  const h = S.hraniva[+t.dataset.i];
-  if (t.dataset.k === "me") { h.me = h.me || {}; h.me[V().e] = t.value; } else h[t.dataset.k] = t.value;
-  if (t.dataset.k === "ime") renderAkTabela();
-  rerender();
-});
+$("addform").addEventListener("submit", e => { e.preventDefault(); dodaj($("novo").value); $("novo").value = ""; });
+// Picking a suggestion from the list adds it right away
+$("novo").addEventListener("input", e => { if (e.inputType === "insertReplacementText" || (!e.inputType && nadji(e.target.value))) { dodaj(e.target.value); e.target.value = ""; } });
 document.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
-  if (t.dataset.vrsta) {
-    track("vrsta-" + t.dataset.vrsta);
-    if (t.dataset.vrsta === S.vrsta) return;
-    const bez = podrazumevano(S, S.vrsta);
-    S.vrsta = t.dataset.vrsta;
-    if (bez) S.hraniva.forEach(h => { h.udeo = UDELI[S.vrsta][h.ime] || 0; });
-    S.kat = V().kat[0].id; postaviKategoriju(); renderPolja(); rerender();
-  }
-  else if (t.dataset.del !== undefined) { S.hraniva.splice(+t.dataset.del, 1); renderGrupe(); renderAkTabela(); rerender(); }
-  else if (t.dataset.add) {
-    S.hraniva.push(t.dataset.add === "z"
-      ? { g: "z", ime: "Nova žitarica", cena: 25, cp: 10, lys: 0.3, mc: 0.38, thr: 0.32, trp: 0.11, me: { s: 13, z: 12, r: 12.5 }, udeo: 10 }
-      : { g: "p", ime: "Novo hranivo", cena: 50, cp: 40, lys: 2, mc: 1.2, thr: 1.5, trp: 0.5, me: { s: 12, z: 9, r: 12 }, udeo: 10 });
-    renderGrupe(); renderAkTabela(); rerender();
-    const ins = document.querySelectorAll(`#g-${t.dataset.add} input[data-k=ime]`); ins[ins.length - 1]?.select();
-  }
-  else if (t.id === "reset") { const v = S.vrsta; S = DEFAULT(); S.vrsta = v; S.hraniva = HRANIVA(v); S.kat = V().kat[0].id; postaviKategoriju(); renderPolja(); rerender(); }
-  else if (t.id === "sacuvaj") {
-    const ime = $("ime-rec").value.trim() || `${V().naziv} · ${K().naziv}`;
-    const i = LISTA.findIndex(x => x.ime === ime);
-    const zapis = { ime, t: Date.now(), s: JSON.parse(JSON.stringify(S)) };
-    if (i >= 0) LISTA[i] = zapis; else LISTA.unshift(zapis);
-    const ok = store(KEY_LISTA, LISTA); renderLista();
-    flash("toast-save", ok ? (i >= 0 ? `Receptura „${ime}“ je ažurirana.` : `Sačuvano kao „${ime}“.`) : "Pregledač ne dozvoljava čuvanje (privatni prozor?). Receptura važi dok je stranica otvorena.");
-    $("ime-rec").value = "";
-  }
-  else if (t.dataset.load !== undefined) {
-    const x = LISTA[+t.dataset.load]; if (!x) return;
-    S = JSON.parse(JSON.stringify(x.s)); if (!VRSTE[S.vrsta]) S = DEFAULT(); dopuni(S);
-    renderPolja(); rerender(); $("ime-rec").value = x.ime;
-    flash("toast-save", `Otvorena receptura „${x.ime}“.`);
-  }
-  else if (t.dataset.rm !== undefined) {
-    const i = +t.dataset.rm;
-    if (t.dataset.confirm !== "1") { t.dataset.confirm = "1"; t.textContent = "Sigurno?"; setTimeout(() => { t.dataset.confirm = ""; t.textContent = "Obriši"; }, 3000); return; }
-    const [x] = LISTA.splice(i, 1); store(KEY_LISTA, LISTA); renderLista(); flash("toast-save", `Obrisana receptura „${x.ime}“.`);
-  }
-  else if (t.id === "najpovoljnija") {
-    track("klik-najpovoljnija-smesa");
-    $("toast-naj").textContent = (PRO ? "Najpovoljnija smeša je u izradi." : "Najpovoljnija smeša je deo Pro verzije, koja stiže uskoro. Kalkulator će sam izabrati hraniva i količine tako da smeša zadovolji preporuke uz najnižu cenu.");
-  }
-  else if (t.id === "kopiraj") {
-    track("klik-kopiraj-recepturu");
-    const txt = kaoTekst();
-    navigator.clipboard?.writeText(txt).then(() => flash("toast-copy", "Kopirano."), () => flash("toast-copy", "Kopiranje nije uspelo u ovom prikazu."))
-      ?? flash("toast-copy", "Kopiranje nije podržano u ovom prikazu.");
-  }
+  if (t.dataset.vrsta) { S.vrsta = t.dataset.vrsta; S.kat = V().kat[Math.min(2, V().kat.length - 1)].id; S.ciljRucno = null; track("vrsta-" + S.vrsta); osvezi(); }
+  else if (t.dataset.kat) { S.kat = t.dataset.kat; S.ciljRucno = null; S.imam.forEach(i => { if (lib(i.id)?.g === "m") i.pct = null; }); osvezi(); }
+  else if (t.dataset.dodaj) { const j = S.imam.findIndex(i => i.id === t.dataset.dodaj); if (j >= 0) { S.imam.splice(j, 1); osvezi(); } else dodaj(lib(t.dataset.dodaj).ime); }
+  else if (t.dataset.rm !== undefined) { S.imam.splice(+t.dataset.rm, 1); osvezi(); }
+  else if (t.dataset.sarza) { S.sarza = +t.dataset.sarza; osvezi(); }
+  else if (t.id === "vrati") { S.ciljRucno = null; S.premixAK = null; S.imam.forEach(i => { if (i.id) { i.cp = null; } i.w = null; if (i.id === "premiks") i.pct = null; }); osvezi(); }
+  else if (t.id === "napravi") napravi();
+  else if (t.dataset.opc) { IZBOR = +t.dataset.opc; crtaj(); track("opcija-" + (IZBOR + 1)); }
 });
-
-if (!PRO) $("th-cena").hidden = true;
-if (PRO) $("probar").hidden = true;
-if (!PRO) $("h-sac").innerHTML = 'Sačuvane recepture <span class="pill">PRO</span>';
-if (!PRO) $("sac-body").innerHTML = lock("Čuvanje receptura", "Sačuvajte recepture pod imenom i otvarajte ih kad zatrebaju.");
-renderPolja();
-renderRezultat();
-if (PRO) renderLista();
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.id === "sarza") { S.sarza = num(t.value) > 0 ? num(t.value) : 0; save(); promena(); $("sarze").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", num(b.dataset.sarza) === S.sarza)); }
+  else if (t.dataset.pak) { S.premixAK = { ...(S.premixAK || {}), [t.dataset.pak]: t.value === "" || !isFinite(num(t.value)) ? null : num(t.value) }; save(); promena(); }
+  else if (t.id === "cilj") { S.ciljRucno = isFinite(num(t.value)) && num(t.value) > 0 ? num(t.value) : null; save(); promena(); }
+  else if (t.dataset.f) { const it = S.imam[+t.dataset.i]; it[t.dataset.f] = t.value === "" ? null : num(t.value); save(); promena(); }
+});
+// Re-render the item list after leaving a field, so labels and the red "missing" mark update without stealing focus while typing
+document.addEventListener("change", e => { if (e.target.dataset.f) renderUnos(); else if (e.target.id === "cilj" || e.target.dataset.pak) renderAdv(); });
+$("adv").addEventListener("toggle", renderAdv);
+renderUnos(); promena();
 </script>
-
 <script data-goatcounter="https://smesa.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
