@@ -485,7 +485,7 @@ function renderUnos() {
   $("have").innerHTML = lista.map(({ it, i, v }) => {
     let opis, polje = "";
     if (v.kon) { opis = isFinite(num(it.pct)) && num(it.pct) > 0 ? "vaš % sa deklaracije" : "prazno = kalkulator izračuna koliko"; polje = `<span class="in" style="flex-wrap:wrap;justify-content:flex-end"><label>protein <input type="number" step="1" min="0" max="80" inputmode="decimal" data-i="${i}" data-f="cp" value="${v.cp}" aria-label="Protein u superkoncentratu, %">%</label><label>u smeši <input type="number" step="1" min="0" max="60" inputmode="decimal" data-i="${i}" data-f="pct" value="${v.g === "m" ? v.pct : ""}" placeholder="?" aria-label="Superkoncentrat u smeši, %">%</label></span>`; }
-    else if (v.g === "m") { opis = "uvek ide u smešu: vitamini, minerali, aminokiseline"; polje = `<label class="in">u smeši <input type="number" step="0.5" min="0" max="50" inputmode="decimal" data-i="${i}" data-f="pct" value="${v.pct}" aria-label="Premiks u smeši, %"${Math.abs(v.pct - K().premix) >= 1 ? ' class="izm"' : ""}>%</label>`; }
+    else if (v.g === "m") { opis = "uvek ide u smešu: vitamini, minerali, aminokiseline"; polje = `<label class="in">u smeši <input type="number" step="0.5" min="0" max="50" inputmode="decimal" data-i="${i}" data-f="pct" value="${v.pct}" aria-label="Premiks u smeši, %">%</label>`; }
     else if (!v.l) { opis = isFinite(v.cp) ? `${f(v.cp)}% proteina (vaš podatak)` : "Koliko proteina ima? Piše na deklaraciji."; polje = `<label class="in">protein <input type="number" step="0.5" min="0" max="90" inputmode="decimal" data-i="${i}" data-f="cp" value="${isFinite(v.cp) ? v.cp : ""}" aria-label="Protein u ${esc(v.ime)}, %">%</label>`; }
     else opis = it.cp != null && Math.abs(num(it.cp) - v.l.cp) > 1e-9 ? `${f(v.cp)}% proteina (vaš podatak, tablično ${f(v.l.cp)}%)` : `oko ${f(v.cp)}% proteina`;
     return `<div class="item${!isFinite(v.cp) ? " need" : ""}"><i class="dot" style="background:${BOJA[v.kon ? "m" : v.g]}"></i><div class="nm">${esc(v.ime)}<small>${opis}</small></div>${polje}<button class="del" type="button" data-rm="${i}" aria-label="Ukloni ${esc(v.ime)}">×</button></div>`;
@@ -500,7 +500,7 @@ function renderAdv() {
   const redovi = S.imam.map((it, i) => ({ it, i, v: val(it) })).filter(x => x.v.g !== "m" && !x.v.kon);
   $("advbody").innerHTML = `
     <div class="f"><label for="cilj">Protein u smeši</label><input id="cilj" type="number" step="0.5" min="5" max="40" inputmode="decimal" value="${T}"${Math.abs(T - k.cp) >= 1 ? ' class="izm"' : ""}> % <span class="hint">${Math.abs(T - k.cp) >= 1 ? `<b style="color:var(--bad)">${T > k.cp ? "Previše" : "Premalo"} proteina!</b> ` : ""}(preporuka za ${esc(k.naziv.toLowerCase())}: ${f(k.cp)}%)</span></div>
-    ${V().lizin ? `<div class="f" style="display:grid;gap:6px"><span>Aminokiseline u premiksu (% u premiksu, piše na deklaraciji):</span><span class="f">${AKL.map(({ k: a, naziv }) => `<label class="f" style="gap:4px">${naziv} <input type="number" step="0.5" min="0" max="40" inputmode="decimal" data-pak="${a}" value="${premixAK()[a]}"${premixAK()[a] !== premixAK0()[a] ? ' class="izm"' : ""} style="width:72px"></label>`).join("")}</span></div>` : ""}
+    ${V().lizin ? `<div class="f" style="display:grid;gap:6px"><span>Aminokiseline u premiksu (% u premiksu, piše na deklaraciji):</span><span class="f">${AKL.map(({ k: a, naziv }) => `<label class="f" style="gap:4px">${naziv} <input type="number" step="0.5" min="0" max="40" inputmode="decimal" data-pak="${a}" value="${premixAK()[a]}" style="width:72px"></label>`).join("")}</span></div>` : ""}
     <p class="hint">„Odnos“ kaže kako se deli grupa: kukuruz 60 i ječam 20 znači da kukuruza ide tri puta više od ječma. Odnos 0 znači da se hranivo ne koristi. Ako sami promenite odnos žitarica, kalkulator ga više ne podešava prema energiji.</p>
     <table><thead><tr><th>Hranivo</th><th class="kg">Protein %</th><th class="kg">Odnos</th></tr></thead><tbody>
     ${redovi.map(({ it, i, v }) => `<tr><td style="font-size:15px">${esc(v.ime)}</td><td class="kg"><input type="number" step="0.5" min="0" inputmode="decimal" data-i="${i}" data-f="cp" value="${isFinite(v.cp) ? v.cp : ""}"${v.l && it.cp != null && Math.abs(num(it.cp) - v.l.cp) > 1e-9 ? ' class="izm"' : ""} aria-label="Protein, ${esc(v.ime)}"></td><td class="kg"><input type="number" step="5" min="0" inputmode="decimal" data-i="${i}" data-f="w" value="${v.w}"${it.w != null ? ' class="izm"' : ""} aria-label="Odnos, ${esc(v.ime)}"></td></tr>`).join("")}
@@ -517,21 +517,17 @@ function proteinPosledice(cp, prep) {
      K().id === "muzare" ? "Kod krava raste urea u mleku, a mogu da se jave problemi sa plodnošću. " : "Preživari od toga ne napreduju bolje, a jetra i bubrezi imaju više posla. ") + "Vratite preporučenu vrednost.";
   return `Za ${kat} preporuka je ${f(prep)}%. Sa manje proteina ${e === "z" && K().id === "nosilje" ? "kokoške nose manje jaja" : K().id === "muzare" ? "krave daju manje mleka" : "životinje sporije rastu, a meso je masnije"}, pa se hrana na kraju lošije isplati. Vratite preporučenu vrednost.`;
 }
-// Everything the farmer changed by hand that differs from our values, with what it means. The protein target is handled with the protein note.
+// Hand changes that move protein or the protein/energy balance away from our values (Goran: premix amount and amino acids come from the label, no warning). The protein target is handled with the protein note.
 function odstupanja() {
   const k = K(), out = [];
   S.imam.forEach(it => {
     const l = it.id ? lib(it.id) : null; if (!l) return;
-    if (l.id === "premiks" && it.pct != null && isFinite(num(it.pct)) && Math.abs(num(it.pct) - k.premix) >= 1)
-      out.push(["warn", `Premiks: upisali ste ${f(num(it.pct))}%, a obično ide ${f(k.premix)}%.`, "U redu je samo ako tako piše na deklaraciji vašeg premiksa. Previše premiksa je skupo i može da škodi (so, bakar, cink), a premalo znači da životinjama fale vitamini, minerali i aminokiseline."]);
     if (l.kon && it.cp != null && (num(it.cp) < 25 || num(it.cp) > 45))
       out.push(["warn", `Superkoncentrat sa ${f(num(it.cp))}% proteina je neuobičajen.`, "Obično ima 30–42% proteina. Proverite deklaraciju; pogrešan broj daje pogrešnu smešu."]);
     if (!l.kon && l.g !== "m" && it.cp != null && isFinite(num(it.cp)) && Math.abs(num(it.cp) - l.cp) > 0.15 * l.cp)
       out.push(["warn", `${l.ime}: upisali ste ${f(num(it.cp))}% proteina, a tablično je ${f(l.cp)}%.`, "Menjajte samo ako imate analizu iz laboratorije. Inače vratite tablične vrednosti, jer pogrešan protein daje smešu sa previše ili premalo proteina."]);
   });
   if (S.imam.some(it => it.w != null)) out.push(["warn", "Sami ste zadali odnos hraniva.", "Zato kalkulator ne traži najpovoljniju smešu, ne daje tri predloga i ne podešava energiju i aminokiseline. Za naše predloge kliknite „Vrati preporučeno“ u delu Za iskusnije."]);
-  if (V().lizin && S.premixAK) { const d = premixAK0(), pa = premixAK(), manje = AKL.filter(({ k: a }) => pa[a] < d[a] - 1e-9);
-    if (manje.length) out.push(["warn", `Premiks sa manje aminokiselina nego što preporučujemo (${manje.map(x => x.naziv.toLowerCase()).join(", ")}).`, "Smeša zato traži više sojine sačme. Bolje je uzeti kvalitetniji premiks."]); }
   return out;
 }
 function poruka(cls, naslov, tekst = "") { return `<div class="msg ${cls}"><b>${naslov}</b>${tekst ? `<span>${tekst}</span>` : ""}</div>`; }
