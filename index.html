@@ -53,11 +53,14 @@ input:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px 
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chips button { border: 1px dashed var(--line); background: transparent; padding: 7px 12px; font-size: 15.5px; min-height: 40px; }
 .chips button:hover { border-color: var(--accent); }
+.chips button[aria-pressed="true"] { border-style: solid; border-color: var(--ink); background: var(--ink); color: var(--panel); }
 .have { display: grid; gap: 8px; }
 .item { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 44px; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 8px 8px 8px 12px; }
 .item .nm { font-weight: 600; min-width: 0; }
 .item .nm small { display: block; font-weight: 400; color: var(--muted); font-size: 14px; }
 .item .in { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+.item .in label { display: flex; align-items: center; gap: 6px; }
+.item span.in { gap: 14px; }
 .item .in input { width: 76px; text-align: right; padding: 8px; }
 .item.need { border-color: var(--bad); background: var(--bad-soft); }
 .del { border: 1px solid transparent; background: transparent; color: var(--muted); width: 44px; height: 44px; font-size: 24px; line-height: 1; }
@@ -134,9 +137,9 @@ footer a, .link { color: var(--accent); }
         <button type="submit">Dodaj</button>
       </form>
       <datalist id="spisak"></datalist>
-      <div class="chips" id="chips" aria-label="Brzo dodavanje"></div>
+      <div id="chips" style="display:grid;gap:10px"></div>
       <div class="have" id="have"></div>
-      <p class="hint" id="primer"></p>
+      
 
       <div class="step" style="margin-top:8px"><span class="n">3</span><h2>Koliko smeše pravite?</h2></div>
       <div class="choices" id="sarze" role="group" aria-label="Količina"></div>
@@ -219,7 +222,11 @@ const LIB = [
   { id: "superkonc", ime: "Superkoncentrat",    g: "p", cp: 35,  lys: 2.40, me: { s: 11.5, z: 9.5,  r: 11.5 }, w: 100, kon: true, a: ["superkoncentrat", "super koncentrat", "koncentrat", "super"] },
   { id: "premiks",   ime: "Premiks",            g: "m", cp: 0,   lys: 0,    me: { s: 0, z: 0, r: 0 }, w: 0, a: ["premiks", "premix", "vitamini", "vitaminsko mineralni premiks", "vmp"] },
 ];
-const CHIPS = ["kukuruz", "jecam", "psenica", "tritikale", "brasno", "mekinje", "soja", "suncokret", "griz", "superkonc", "premiks"];
+const CHIPS = [
+  ["Žitarice", ["kukuruz", "jecam", "psenica", "tritikale", "ovas", "brasno", "mekinje"]],
+  ["Sačme i drugo sa proteinom", ["soja", "suncokret", "griz", "repica", "grasak"]],
+  ["Premiks ili superkoncentrat", ["premiks", "superkonc"]],
+];
 const BOJA = { z: "var(--grain)", p: "var(--prot)", m: "var(--mix)" };
 
 const $ = id => document.getElementById(id);
@@ -232,10 +239,9 @@ const nadji = tekst => { const t = norm(tekst); return LIB.find(l => norm(l.ime)
 
 // State: ciljRucno / item fields left null follow the category defaults
 const KEY = "smesa-jednostavno-v1";
-const DEF = () => ({ vrsta: "svinje", kat: "porast", sarza: 100, ciljRucno: null, primer: true,
-  imam: [{ id: "kukuruz" }, { id: "soja" }, { id: "premiks" }] });
+const DEF = () => ({ vrsta: "svinje", kat: "porast", sarza: 100, ciljRucno: null, imam: [] });
 let S; try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-if (!S || !VRSTE[S.vrsta] || !Array.isArray(S.imam)) S = DEF();
+if (!S || !VRSTE[S.vrsta] || !Array.isArray(S.imam) || S.primer) S = DEF();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const V = () => VRSTE[S.vrsta];
 const K = () => V().kat.find(k => k.id === S.kat) || V().kat[0];
@@ -243,9 +249,10 @@ const K = () => V().kat.find(k => k.id === S.kat) || V().kat[0];
 const val = it => {
   const l = it.id ? lib(it.id) : null;
   const cp = it.cp != null && isFinite(num(it.cp)) ? num(it.cp) : l ? l.cp : NaN;
-  const g = l ? l.g : (cp >= 20 ? "p" : "z");
+  const fiks = it.pct != null && isFinite(num(it.pct)) && num(it.pct) > 0;
+  const g = l ? (l.kon ? (fiks ? "m" : "p") : l.g) : (cp >= 20 ? "p" : "z");
   return { ime: l ? l.ime : it.ime, l, g, cp, w: it.w != null && isFinite(num(it.w)) ? num(it.w) : l ? l.w : 20,
-    pct: g === "m" ? (it.pct != null && isFinite(num(it.pct)) ? num(it.pct) : K().premix) : 0,
+    pct: g === "m" ? (fiks || it.pct === 0 ? num(it.pct) : K().premix) : 0,
     lys: l ? l.lys : cp * 0.045, me: l ? l.me[V().e] : NaN, kon: !!l?.kon };
 };
 
@@ -273,9 +280,9 @@ function racunaj() {
   P.xs.forEach(x => r.redovi.push({ ...x.v, udio: dP * x.v.w / P.sum }));
   M.forEach(x => r.redovi.push({ ...x.v, udio: x.v.pct / 100 }));
   r.cp = r.redovi.reduce((a, x) => a + x.udio * x.cp, 0);
-  r.me = r.redovi.reduce((a, x) => a + (x.g === "m" ? 0 : x.udio * x.me), 0);
+  r.me = r.redovi.reduce((a, x) => a + (x.g === "m" && !x.kon ? 0 : x.udio * x.me), 0);
   r.lys = r.redovi.reduce((a, x) => a + x.udio * x.lys, 0);
-  r.meZna = r.redovi.every(x => x.g === "m" || isFinite(x.me));
+  r.meZna = r.redovi.every(x => (x.g === "m" && !x.kon) || isFinite(x.me));
   r.udeo = id => r.redovi.filter(x => x.l?.id === id).reduce((a, x) => a + x.udio, 0);
   return r;
 }
@@ -286,17 +293,17 @@ function renderUnos() {
   $("kat").innerHTML = V().kat.map(k => `<button type="button" data-kat="${k.id}" aria-pressed="${k.id === K().id}">${esc(k.naziv)}</button>`).join("");
   const imaId = new Set(S.imam.map(i => i.id).filter(Boolean));
   $("spisak").innerHTML = LIB.filter(l => !imaId.has(l.id)).map(l => `<option value="${esc(l.ime)}">`).join("");
-  $("chips").innerHTML = CHIPS.filter(id => !imaId.has(id)).map(id => `<button type="button" data-dodaj="${id}">+ ${esc(lib(id).ime)}</button>`).join("");
+  $("chips").innerHTML = CHIPS.map(([naslov, ids]) => `<div><div class="hint" style="margin-bottom:4px">${naslov}</div><div class="chips">${ids.map(id => `<button type="button" data-dodaj="${id}" aria-pressed="${imaId.has(id)}">${imaId.has(id) ? "✓" : "+"} ${esc(lib(id).ime)}</button>`).join("")}</div></div>`).join("");
   const red = { z: 0, p: 1, m: 2 };
-  const lista = S.imam.map((it, i) => ({ it, i, v: val(it) })).sort((a, b) => red[a.v.g] - red[b.v.g]);
+  const lista = S.imam.map((it, i) => ({ it, i, v: val(it) })).sort((a, b) => red[a.v.kon ? "m" : a.v.g] - red[b.v.kon ? "m" : b.v.g]);
   $("have").innerHTML = lista.map(({ it, i, v }) => {
     let opis, polje = "";
-    if (v.g === "m") { opis = "vitamini i minerali"; polje = `<label class="in">u smeši <input type="number" step="0.5" min="0" max="50" inputmode="decimal" data-i="${i}" data-f="pct" value="${v.pct}" aria-label="Premiks u smeši, %">%</label>`; }
+    if (v.kon) { opis = isFinite(num(it.pct)) && num(it.pct) > 0 ? "vaš % sa deklaracije" : "prazno = kalkulator izračuna koliko"; polje = `<span class="in" style="flex-wrap:wrap;justify-content:flex-end"><label>protein <input type="number" step="1" min="0" max="80" inputmode="decimal" data-i="${i}" data-f="cp" value="${v.cp}" aria-label="Protein u superkoncentratu, %">%</label><label>u smeši <input type="number" step="1" min="0" max="60" inputmode="decimal" data-i="${i}" data-f="pct" value="${v.g === "m" ? v.pct : ""}" placeholder="?" aria-label="Superkoncentrat u smeši, %">%</label></span>`; }
+    else if (v.g === "m") { opis = "vitamini i minerali"; polje = `<label class="in">u smeši <input type="number" step="0.5" min="0" max="50" inputmode="decimal" data-i="${i}" data-f="pct" value="${v.pct}" aria-label="Premiks u smeši, %">%</label>`; }
     else if (!v.l) { opis = isFinite(v.cp) ? `${f(v.cp)}% proteina (vaš podatak)` : "Koliko proteina ima? Piše na deklaraciji."; polje = `<label class="in">protein <input type="number" step="0.5" min="0" max="90" inputmode="decimal" data-i="${i}" data-f="cp" value="${isFinite(v.cp) ? v.cp : ""}" aria-label="Protein u ${esc(v.ime)}, %">%</label>`; }
-    else opis = v.kon ? `oko ${f(v.cp, 0)}% proteina, sa vitaminima i mineralima` : `oko ${f(v.cp)}% proteina`;
-    return `<div class="item${!isFinite(v.cp) ? " need" : ""}"><i class="dot" style="background:${BOJA[v.g]}"></i><div class="nm">${esc(v.ime)}<small>${opis}</small></div>${polje}<button class="del" type="button" data-rm="${i}" aria-label="Ukloni ${esc(v.ime)}">×</button></div>`;
-  }).join("") || `<p class="hint">Još niste ništa dodali.</p>`;
-  $("primer").textContent = S.primer ? "Ovo je primer. Uklonite (×) ono što nemate i dodajte ono što imate." : "";
+    else opis = `oko ${f(v.cp)}% proteina`;
+    return `<div class="item${!isFinite(v.cp) ? " need" : ""}"><i class="dot" style="background:${BOJA[v.kon ? "m" : v.g]}"></i><div class="nm">${esc(v.ime)}<small>${opis}</small></div>${polje}<button class="del" type="button" data-rm="${i}" aria-label="Ukloni ${esc(v.ime)}">×</button></div>`;
+  }).join("") || "";
   $("sarze").innerHTML = [100, 200, 500, 1000].map(b => `<button type="button" data-sarza="${b}" aria-pressed="${num(S.sarza) === b}">${b} kg</button>`).join("");
   if (document.activeElement !== $("sarza")) $("sarza").value = S.sarza;
   renderAdv();
@@ -304,7 +311,7 @@ function renderUnos() {
 function renderAdv() {
   if (!$("adv").open) return;
   const k = K(), T = S.ciljRucno != null ? S.ciljRucno : k.cp;
-  const redovi = S.imam.map((it, i) => ({ it, i, v: val(it) })).filter(x => x.v.g !== "m");
+  const redovi = S.imam.map((it, i) => ({ it, i, v: val(it) })).filter(x => x.v.g !== "m" && !x.v.kon);
   $("advbody").innerHTML = `
     <div class="f"><label for="cilj">Protein u smeši</label><input id="cilj" type="number" step="0.5" min="5" max="40" inputmode="decimal" value="${T}"> % <span class="hint">(preporuka za ${esc(k.naziv.toLowerCase())}: ${f(k.cp)}%)</span></div>
     <p class="hint">„Odnos“ kaže kako se deli grupa: kukuruz 60 i ječam 20 znači da kukuruza ide tri puta više od ječma. Odnos 0 znači da se hranivo ne koristi.</p>
@@ -321,7 +328,7 @@ function renderRezultat() {
   const m = [];
   const nemaProt = "Dodajte sojinu sačmu, suncokretovu sačmu, sojin griz ili superkoncentrat.";
   r.nepoznato.forEach(x => m.push(poruka("bad", `Upišite koliko proteina ima „${esc(x.v.ime)}“.`, "Dok ne upišete, ne ulazi u smešu. Podatak piše na deklaraciji ili ga zna prodavac.")));
-  if (r.stanje === "prazno") { $("tabela").innerHTML = `<p class="empty">Dodajte bar jednu žitaricu (kukuruz, ječam…) i nešto sa proteinom (sačmu), pa ćemo izračunati.</p>`; }
+  if (r.stanje === "prazno") { $("tabela").innerHTML = `<p class="empty">Kliknite ili upišite šta imate: žitarice (kukuruz, ječam…) i sačmu sa premiksom, ili samo superkoncentrat. Tablica će se pojaviti ovde.</p>`; }
   else if (r.stanje === "premiks") { $("tabela").innerHTML = ""; m.push(poruka("bad", "Premiksa je previše.", "Proverite koliko procenata piše na deklaraciji (obično 2–4%, za nosilje oko 8%).")); }
   else if (r.stanje === "bez-zitarica") { $("tabela").innerHTML = ""; m.push(poruka("bad", "Fali žitarica.", "Dodajte kukuruz, ječam, pšenicu ili tritikale. Žitarice daju energiju i čine najveći deo smeše.")); }
   else if (r.stanje === "slab-protein") { $("tabela").innerHTML = ""; m.push(poruka("bad", `Sa ovim hranivima ne može da se dobije ${f(r.T)}% proteina.`, `Najviše što može je ${f(r.max)}%. Dodajte sojinu sačmu (44% proteina) ili superkoncentrat.`)); }
@@ -330,15 +337,19 @@ function renderRezultat() {
     const kg = x => x.udio * r.B, uk = rows.reduce((a, x) => a + kg(x), 0);
     const d = r.B >= 1000 ? 0 : 1;
     $("tabela").innerHTML = `<table><thead><tr><th>Sipajte</th><th class="kg">kg</th></tr></thead><tbody>
-      ${rows.map(x => `<tr><td><i class="dot" style="background:${BOJA[x.g]}"></i>${esc(x.ime)}</td><td class="kg">${f(kg(x), d)}</td></tr>`).join("")}
+      ${rows.map(x => `<tr><td><i class="dot" style="background:${BOJA[x.kon ? "m" : x.g]}"></i>${esc(x.ime)}</td><td class="kg">${f(kg(x), d)}</td></tr>`).join("")}
       </tbody><tfoot><tr><td>Ukupno</td><td class="kg">${f(uk, d)}</td></tr></tfoot></table>`;
     // protein
-    if (r.stanje === "bez-proteina" && r.cp < r.T * 0.97) m.push(poruka("bad", `Fali proteina: smeša ima ${f(r.cp)}%, a za ${kat} treba ${f(r.T)}%.`, `Životinje neće dobro napredovati. ${nemaProt}`));
+    const kon = r.redovi.find(x => x.kon);
+    if (r.stanje === "bez-proteina" && r.cp < r.T * 0.97) m.push(poruka("bad", `Fali proteina: smeša ima ${f(r.cp)}%, a za ${kat} treba ${f(r.T)}%.`, kon ? "Povećajte superkoncentrat (proverite deklaraciju za ovu kategoriju) ili dodajte sojinu sačmu." : `Životinje neće dobro napredovati. ${nemaProt}`));
+    else if (kon && kon.g === "m" && r.cp > r.T * 1.1) {}
     else if (r.stanje === "visak" || r.stanje === "bez-proteina") m.push(poruka(r.cp > r.T * 1.1 ? "warn" : "ok", `Protein: ${f(r.cp)}%.`, r.P.xs.length ? `Žitarice koje imate već daju dovoljno proteina, pa sačma nije potrebna.` : `Dovoljno za ${kat} (treba ${f(r.T)}%).`));
     else m.push(poruka("ok", `Protein: ${f(r.cp)}%, koliko treba za ${kat}.`));
+    if (kon && kon.g === "p") m.push(poruka("warn", `Superkoncentrata ide ${f(kon.udio * 100)}% smeše.`, "Uporedite sa deklaracijom. Ako proizvođač za ovu kategoriju kaže drugi procenat, upišite ga kod superkoncentrata."));
+    if (kon && kon.g === "m" && r.cp > r.T * 1.1) m.push(poruka("warn", `Protein je ${f(r.cp)}%, više nego što treba (${f(r.T)}%).`, "Proverite procenat superkoncentrata na deklaraciji; možda može manje."));
     // premix
-    if (!r.M.length && !r.P.xs.some(x => x.v.kon)) m.push(poruka("warn", "Niste dodali premiks.", "Bez premiksa životinjama fale vitamini i minerali (kalcijum, fosfor, so). Dodajte premiks ili superkoncentrat."));
-    if (r.M.length && r.P.xs.some(x => x.v.kon)) m.push(poruka("warn", "Imate i premiks i superkoncentrat.", "Superkoncentrat obično već ima vitamine i minerale, pa premiks najčešće ne treba. Proverite deklaraciju."));
+    if (!r.M.length && !kon) m.push(poruka("warn", "Niste dodali premiks.", "Bez premiksa životinjama fale vitamini i minerali (kalcijum, fosfor, so). Dodajte premiks ili superkoncentrat."));
+    if (kon && r.M.some(x => !x.v.kon)) m.push(poruka("warn", "Imate i premiks i superkoncentrat.", "Superkoncentrat obično već ima vitamine i minerale, pa premiks najčešće ne treba. Proverite deklaraciju."));
     // energy
     if (isFinite(k.me) && r.meZna) {
       const rel = (r.me - k.me) / k.me;
@@ -346,7 +357,7 @@ function renderRezultat() {
       else if (rel > 0.03 && V().e === "r") m.push(poruka("warn", "Smeša je jača u energiji od potrebne.", `Deo kukuruza može da se zameni ječmom ili mekinjama. (${f(r.me, 1)} umesto ${f(k.me, 1)} MJ/kg)`));
     } else if (r.redovi.some(x => x.g !== "m" && !isFinite(x.me))) m.push(poruka("warn", "Energiju ne možemo da proverimo.", "Za hranivo koje ste sami upisali ne znamo koliko energije ima."));
     // lysine (pigs and poultry), only when the mix itself is short
-    if (V().lizin && k.lys && r.lys < k.lys * 0.9 && !r.P.xs.some(x => x.v.kon) && r.stanje !== "bez-proteina")
+    if (V().lizin && k.lys && r.lys < k.lys * 0.9 && !kon && r.stanje !== "bez-proteina")
       m.push(poruka("warn", "Proverite da li premiks ima lizin.", `Hraniva daju oko ${f(r.lys, 2)}% lizina, a treba ${f(k.lys, 2)}%. Većina premiksa za ${V().e === "s" ? "svinje" : "živinu"} ima dodat lizin (piše na deklaraciji). Ako vaš nema, tražite premiks sa lizinom${r.udeo("suncokret") > 0 ? " ili stavite više sojine sačme, a manje suncokretove" : ""}.`));
     // fibre-heavy feeds for young or monogastric animals
     const sunc = r.udeo("suncokret"), mek = r.udeo("mekinje");
@@ -375,7 +386,7 @@ function dodaj(tekst) {
   if (!l && S.imam.some(i => !i.id && norm(i.ime) === norm(t))) { flash("To je već na spisku."); return; }
   S.imam.push(l ? { id: l.id } : { ime: t.slice(0, 40) });
   if (!l) track("nepoznato-" + norm(t).slice(0, 30));
-  S.primer = false; osvezi();
+  osvezi();
   if (!l) setTimeout(() => document.querySelector(`#have input[data-i="${S.imam.length - 1}"]`)?.focus(), 0);
 }
 let tt; function flash(msg) { $("toast").textContent = msg; clearTimeout(tt); tt = setTimeout(() => $("toast").textContent = "", 2500); }
@@ -387,8 +398,8 @@ document.addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.vrsta) { S.vrsta = t.dataset.vrsta; S.kat = V().kat[Math.min(2, V().kat.length - 1)].id; S.ciljRucno = null; track("vrsta-" + S.vrsta); osvezi(); }
   else if (t.dataset.kat) { S.kat = t.dataset.kat; S.ciljRucno = null; S.imam.forEach(i => { if (lib(i.id)?.g === "m") i.pct = null; }); osvezi(); }
-  else if (t.dataset.dodaj) dodaj(lib(t.dataset.dodaj).ime);
-  else if (t.dataset.rm !== undefined) { S.imam.splice(+t.dataset.rm, 1); S.primer = false; osvezi(); }
+  else if (t.dataset.dodaj) { const j = S.imam.findIndex(i => i.id === t.dataset.dodaj); if (j >= 0) { S.imam.splice(j, 1); osvezi(); } else dodaj(lib(t.dataset.dodaj).ime); }
+  else if (t.dataset.rm !== undefined) { S.imam.splice(+t.dataset.rm, 1); osvezi(); }
   else if (t.dataset.sarza) { S.sarza = +t.dataset.sarza; osvezi(); }
   else if (t.id === "vrati") { S.ciljRucno = null; S.imam.forEach(i => { if (i.id) { i.cp = null; } i.w = null; }); osvezi(); }
   else if (t.id === "stampaj") { track("klik-stampaj"); window.print(); }
@@ -398,7 +409,7 @@ document.addEventListener("input", e => {
   const t = e.target;
   if (t.id === "sarza") { S.sarza = num(t.value) > 0 ? num(t.value) : 0; save(); renderRezultat(); $("sarze").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", num(b.dataset.sarza) === S.sarza)); }
   else if (t.id === "cilj") { S.ciljRucno = isFinite(num(t.value)) && num(t.value) > 0 ? num(t.value) : null; save(); renderRezultat(); }
-  else if (t.dataset.f) { const it = S.imam[+t.dataset.i]; it[t.dataset.f] = t.value === "" ? null : num(t.value); S.primer = false; save(); renderRezultat(); }
+  else if (t.dataset.f) { const it = S.imam[+t.dataset.i]; it[t.dataset.f] = t.value === "" ? null : num(t.value); save(); renderRezultat(); }
 });
 // Re-render the item list after leaving a field, so labels and the red "missing" mark update without stealing focus while typing
 document.addEventListener("change", e => { if (e.target.dataset.f) renderUnos(); });
