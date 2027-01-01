@@ -258,7 +258,7 @@ const premixAK = () => { const d = premixAK0(), o = S.premixAK || {}; return Obj
 const CHIPS = [
   ["Žitarice", ["kukuruz", "jecam", "psenica", "tritikale", "ovas", "brasno", "mekinje"]],
   ["Sačme i drugo sa proteinom", ["soja", "suncokret", "griz", "repica", "grasak"]],
-  ["Premiks ili superkoncentrat", ["premiks", "superkonc"]],
+  ["Premiks ili superkoncentrat (jedno od dva)", ["premiks", "superkonc"]],
 ];
 const BOJA = { z: "var(--grain)", p: "var(--prot)", m: "var(--mix)" };
 
@@ -272,9 +272,11 @@ const nadji = tekst => { const t = norm(tekst); return LIB.find(l => norm(l.ime)
 
 // State: ciljRucno / item fields left null follow the category defaults
 const KEY = "smesa-jednostavno-v1";
-const DEF = () => ({ vrsta: "svinje", kat: "porast", sarza: 100, ciljRucno: null, imam: [] });
+// Premix is always in by default (every mix needs it); the farmer can swap it for a superconcentrate
+const DEF = () => ({ vrsta: "svinje", kat: "porast", sarza: 100, ciljRucno: null, imam: [{ id: "premiks" }], v2: true });
 let S; try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!S || !VRSTE[S.vrsta] || !Array.isArray(S.imam) || S.primer) S = DEF();
+if (!S.v2) { if (!S.imam.some(i => i.id === "premiks" || i.id === "superkonc")) S.imam.unshift({ id: "premiks" }); S.v2 = true; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const V = () => VRSTE[S.vrsta];
 const K = () => V().kat.find(k => k.id === S.kat) || V().kat[0];
@@ -482,7 +484,7 @@ function renderUnos() {
   $("have").innerHTML = lista.map(({ it, i, v }) => {
     let opis, polje = "";
     if (v.kon) { opis = isFinite(num(it.pct)) && num(it.pct) > 0 ? "vaš % sa deklaracije" : "prazno = kalkulator izračuna koliko"; polje = `<span class="in" style="flex-wrap:wrap;justify-content:flex-end"><label>protein <input type="number" step="1" min="0" max="80" inputmode="decimal" data-i="${i}" data-f="cp" value="${v.cp}" aria-label="Protein u superkoncentratu, %">%</label><label>u smeši <input type="number" step="1" min="0" max="60" inputmode="decimal" data-i="${i}" data-f="pct" value="${v.g === "m" ? v.pct : ""}" placeholder="?" aria-label="Superkoncentrat u smeši, %">%</label></span>`; }
-    else if (v.g === "m") { opis = "vitamini i minerali"; polje = `<label class="in">u smeši <input type="number" step="0.5" min="0" max="50" inputmode="decimal" data-i="${i}" data-f="pct" value="${v.pct}" aria-label="Premiks u smeši, %">%</label>`; }
+    else if (v.g === "m") { opis = "uvek ide u smešu: vitamini, minerali, aminokiseline"; polje = `<label class="in">u smeši <input type="number" step="0.5" min="0" max="50" inputmode="decimal" data-i="${i}" data-f="pct" value="${v.pct}" aria-label="Premiks u smeši, %">%</label>`; }
     else if (!v.l) { opis = isFinite(v.cp) ? `${f(v.cp)}% proteina (vaš podatak)` : "Koliko proteina ima? Piše na deklaraciji."; polje = `<label class="in">protein <input type="number" step="0.5" min="0" max="90" inputmode="decimal" data-i="${i}" data-f="cp" value="${isFinite(v.cp) ? v.cp : ""}" aria-label="Protein u ${esc(v.ime)}, %">%</label>`; }
     else opis = `oko ${f(v.cp)}% proteina`;
     return `<div class="item${!isFinite(v.cp) ? " need" : ""}"><i class="dot" style="background:${BOJA[v.kon ? "m" : v.g]}"></i><div class="nm">${esc(v.ime)}<small>${opis}</small></div>${polje}<button class="del" type="button" data-rm="${i}" aria-label="Ukloni ${esc(v.ime)}">×</button></div>`;
@@ -619,6 +621,8 @@ function dodaj(tekst) {
   const l = nadji(t);
   if (l && S.imam.some(i => i.id === l.id)) { flash(`${l.ime} je već na spisku.`); return; }
   if (!l && S.imam.some(i => !i.id && norm(i.ime) === norm(t))) { flash("To je već na spisku."); return; }
+  // Premix and superconcentrate replace each other: the superconcentrate already carries vitamins and minerals
+  if (l && (l.id === "premiks" || l.id === "superkonc")) S.imam = S.imam.filter(i => i.id !== (l.id === "premiks" ? "superkonc" : "premiks"));
   S.imam.push(l ? { id: l.id } : { ime: t.slice(0, 40) });
   if (!l) track("nepoznato-" + norm(t).slice(0, 30));
   osvezi();
