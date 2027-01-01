@@ -345,9 +345,9 @@ const HRANIVA = (vrsta = "svinje") => HRANIVA0().map(h => ({ ...h, udeo: UDELI[v
 // True if the shares are still the untouched defaults of a species (then a species switch may replace them)
 const podrazumevano = (st, vrsta) => st.hraniva.every(h => num(h.udeo) === (UDELI[vrsta][h.ime] || 0));
 const HRANIVA0 = () => [
-  { g: "z", ime: "Kukuruz",            cp: 8.5, lys: 0.25, mc: 0.36, thr: 0.29, trp: 0.06, me: { s: 14.0, z: 13.8, r: 13.3 }, cena: 25, udeo: 80 },
+  { g: "z", ime: "Kukuruz",            cp: 8.5, lys: 0.25, mc: 0.36, thr: 0.29, trp: 0.06, me: { s: 14.0, z: 13.8, r: 13.3 }, cena: 27, udeo: 80 },
   { g: "z", ime: "Ječam",              cp: 11,  lys: 0.38, mc: 0.40, thr: 0.36, trp: 0.13, me: { s: 12.6, z: 11.3, r: 12.8 }, cena: 24, udeo: 20 },
-  { g: "z", ime: "Pšenica",            cp: 12,  lys: 0.33, mc: 0.47, thr: 0.35, trp: 0.15, me: { s: 13.8, z: 12.8, r: 13.4 }, cena: 27, udeo: 0 },
+  { g: "z", ime: "Pšenica",            cp: 12,  lys: 0.33, mc: 0.47, thr: 0.35, trp: 0.15, me: { s: 13.8, z: 12.8, r: 13.4 }, cena: 25, udeo: 0 },
   { g: "z", ime: "Tritikale",          cp: 11,  lys: 0.38, mc: 0.45, thr: 0.35, trp: 0.13, me: { s: 13.5, z: 12.6, r: 13.0 }, cena: 24, udeo: 0 },
   { g: "z", ime: "Stočno brašno",      cp: 15,  lys: 0.60, mc: 0.55, thr: 0.48, trp: 0.20, me: { s: 12.0, z: 10.0, r: 11.5 }, cena: 22, udeo: 0 },
   { g: "z", ime: "Pšenične mekinje",   cp: 15.5,lys: 0.60, mc: 0.57, thr: 0.50, trp: 0.22, me: { s: 9.4,  z: 6.9,  r: 10.0 }, cena: 18, udeo: 0 },

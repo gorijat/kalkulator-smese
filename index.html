@@ -342,7 +342,7 @@ function racunaj() {
 }
 
 // Typical prices in din/kg (examples, same as napredno.html) used only to rank the mixes; genitive names for "Više …" labels
-const CENA = { kukuruz: 25, jecam: 24, psenica: 27, tritikale: 24, ovas: 24, brasno: 22, mekinje: 18, soja: 70, suncokret: 35, griz: 65, repica: 38, grasak: 40, superkonc: 90 };
+const CENA = { kukuruz: 27, jecam: 24, psenica: 25, tritikale: 24, ovas: 24, brasno: 22, mekinje: 18, soja: 70, suncokret: 35, griz: 65, repica: 38, grasak: 40, superkonc: 90 };
 const GEN = { kukuruz: "kukuruza", jecam: "ječma", psenica: "pšenice", tritikale: "tritikalea", ovas: "ovsa", brasno: "stočnog brašna", mekinje: "mekinja", soja: "sojine sačme", suncokret: "suncokretove sačme", griz: "sojinog griza", repica: "repičine sačme", grasak: "graška", superkonc: "superkoncentrata" };
 
 // Small linear program: minimize c·x subject to rows {a, t: "<=" | ">=" | "=", b}, x ≥ 0. Big‑M simplex, fine for a dozen variables.
@@ -376,12 +376,13 @@ function lp(c, rows) {
 }
 
 // One mix from the LP. cilj = { max: index } pushes one feed as high as the limits allow, otherwise the cheapest mix.
-// Protein is exact; energy within ±3%, lysine ≥ 75% of the target (pigs, poultry) and feed limits are soft, with heavy penalties.
+// Protein is exact; energy (98–105% of the target) and feed limits are soft, with heavy penalties.
 function optimum(base, cilj = {}) {
   const k = base.k, v = [...base.Z.xs, ...base.P.xs].map(x => x.v), n = v.length;
   const M = base.M.map(x => x.v), R = 1 - base.p;
   const cpM = M.reduce((a, x) => a + x.pct / 100 * x.cp, 0), meM = M.reduce((a, x) => a + (x.kon ? x.pct / 100 * x.me : 0), 0), lysM = M.reduce((a, x) => a + x.pct / 100 * x.lys, 0);
-  const eOk = base.meZna && isFinite(k.me), lOk = V().lizin && k.lys && !M.some(x => x.kon) && !v.some(x => x.kon);
+  // Lysine is not a constraint: premixes for pigs and poultry usually carry it, and the notes below the table ask to check
+  const eOk = base.meZna && isFinite(k.me), lOk = false;
   const caps = v.map((x, i) => ({ i, cap: x.l ? granica(x.l.id) : 1 })).filter(c => c.cap < 1);
   const extra = (eOk ? 2 : 0) + (lOk ? 1 : 0) + caps.length, N = n + extra;
   const red = (f, t, b) => ({ a: f, t, b });
@@ -398,10 +399,10 @@ function optimum(base, cilj = {}) {
   }
   if (lOk) { a = z(); v.forEach((x, i) => a[i] = x.lys); a[j] = 1; rows.push(red(a, ">=", 0.75 * k.lys - lysM)); c[j++] = 1e4; }
   caps.forEach(cp => { a = z(); a[cp.i] = 1; a[j] = -1; rows.push(red(a, "<=", cp.cap)); c[j++] = 1e5; });
-  // Re-solve without feeds that came out as a pinch (under 0.8%), so nobody has to weigh 200 g of something
+  // Re-solve without feeds that came out as a pinch (under 1.5%), so nobody has to weigh a pinch of something
   let x = lp(c, rows);
   for (let k2 = 0; x && k2 < 6; k2++) {
-    const sitno = v.map((_, i) => i).filter(i => x[i] > 1e-6 && x[i] < 0.008);
+    const sitno = v.map((_, i) => i).filter(i => x[i] > 1e-6 && x[i] < 0.015);
     if (!sitno.length) break;
     sitno.forEach(i => { const a0 = z(); a0[i] = 1; rows.push(red(a0, "<=", 0)); });
     x = lp(c, rows) || x;
@@ -421,11 +422,13 @@ function izUdela(base, redovi) {
 function predlozi() {
   const base = racunaj();
   if (base.stanje !== "ok" || S.imam.some(it => it.w != null)) return [{ naziv: "", r: base }];
-  const prvi = optimum(base);
+  let prvi = optimum(base);
+  // If the energy target is out of reach, the richest mix would win at any price; allow 0.2 MJ under the best instead
+  if (prvi && isFinite(base.k.me) && prvi.me < 0.98 * base.k.me - 0.01) prvi = optimum(base, { meMin: prvi.me - 0.2 }) || prvi;
   if (!prvi) return [{ naziv: "", r: base }];
   const opts = [{ naziv: "Najpovoljniji", r: prvi }];
   // When the target energy can't be reached at all, the other proposals may sit a little below the best one instead
-  const meMin = isFinite(base.k.me) && prvi.me < 0.98 * base.k.me - 0.01 ? Math.min(prvi.me - 0.25, 0.98 * base.k.me) : undefined;
+  const meMin = isFinite(base.k.me) && prvi.me < 0.98 * base.k.me - 0.01 ? Math.min(prvi.me - 0.05, 0.98 * base.k.me) : undefined;
   const razlicit = r => opts.every(o => r.redovi.some((x, i) => Math.abs(x.udio - (o.r.redovi[i]?.udio ?? 0)) > 0.015));
   const v = [...base.Z.xs, ...base.P.xs].map(x => x.v);
   const kand = v.map((x, i) => ({ x, i })).filter(({ x }) => x.g === "z" || base.P.xs.length > 1)
