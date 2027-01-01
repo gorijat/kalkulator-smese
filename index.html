@@ -272,7 +272,7 @@ const val = it => {
   const g = l ? (l.kon ? (fiks ? "m" : "p") : l.g) : (cp >= 20 ? "p" : "z");
   return { ime: l ? l.ime : it.ime, l, g, cp, w: it.w != null && isFinite(num(it.w)) ? num(it.w) : l ? l.w : 20,
     pct: g === "m" ? (fiks || it.pct === 0 ? num(it.pct) : K().premix) : 0,
-    lys: l ? l.lys : cp * 0.045, me: l ? l.me[V().e] : NaN, kon: !!l?.kon };
+    lys: l?.id === "premiks" ? (S.premixLys ?? 6) : l ? l.lys : cp * 0.045, me: l ? l.me[V().e] : NaN, kon: !!l?.kon };
 };
 
 // --- calculation -------------------------------------------------------
@@ -376,13 +376,13 @@ function lp(c, rows) {
 }
 
 // One mix from the LP. cilj = { max: index } pushes one feed as high as the limits allow, otherwise the cheapest mix.
-// Protein is exact; energy (98–105% of the target) and feed limits are soft, with heavy penalties.
+// Protein is exact; energy (98–105% of the target), lysine (≥ 85%) and feed limits are soft, with heavy penalties.
 function optimum(base, cilj = {}) {
   const k = base.k, v = [...base.Z.xs, ...base.P.xs].map(x => x.v), n = v.length;
   const M = base.M.map(x => x.v), R = 1 - base.p;
   const cpM = M.reduce((a, x) => a + x.pct / 100 * x.cp, 0), meM = M.reduce((a, x) => a + (x.kon ? x.pct / 100 * x.me : 0), 0), lysM = M.reduce((a, x) => a + x.pct / 100 * x.lys, 0);
-  // Lysine is not a constraint: premixes for pigs and poultry usually carry it, and the notes below the table ask to check
-  const eOk = base.meZna && isFinite(k.me), lOk = false;
+  // Lysine counts the premix (at least 6% lysine) and must reach 85% of the target, so cheap sunflower meal can't push soy out entirely
+  const eOk = base.meZna && isFinite(k.me), lOk = V().lizin && k.lys && !M.some(x => x.kon) && !v.some(x => x.kon);
   const caps = v.map((x, i) => ({ i, cap: x.l ? granica(x.l.id) : 1 })).filter(c => c.cap < 1);
   const extra = (eOk ? 2 : 0) + (lOk ? 1 : 0) + caps.length, N = n + extra;
   const red = (f, t, b) => ({ a: f, t, b });
@@ -397,7 +397,7 @@ function optimum(base, cilj = {}) {
     a = z(); v.forEach((x, i) => a[i] = x.me); a[j] = 1; rows.push(red(a, ">=", (cilj.meMin ?? 0.98 * k.me) - meM)); c[j++] = 1e4;
     a = z(); v.forEach((x, i) => a[i] = x.me); a[j] = -1; rows.push(red(a, "<=", (V().e === "r" ? 1.025 : 1.05) * k.me - meM)); c[j++] = 1e4;
   }
-  if (lOk) { a = z(); v.forEach((x, i) => a[i] = x.lys); a[j] = 1; rows.push(red(a, ">=", 0.75 * k.lys - lysM)); c[j++] = 1e4; }
+  if (lOk) { a = z(); v.forEach((x, i) => a[i] = x.lys); a[j] = 1; rows.push(red(a, ">=", 0.85 * k.lys - lysM)); c[j++] = 1e4; }
   caps.forEach(cp => { a = z(); a[cp.i] = 1; a[j] = -1; rows.push(red(a, "<=", cp.cap)); c[j++] = 1e5; });
   // Re-solve without feeds that came out as a pinch (under 1.5%), so nobody has to weigh a pinch of something
   let x = lp(c, rows);
@@ -475,6 +475,7 @@ function renderAdv() {
   const redovi = S.imam.map((it, i) => ({ it, i, v: val(it) })).filter(x => x.v.g !== "m" && !x.v.kon);
   $("advbody").innerHTML = `
     <div class="f"><label for="cilj">Protein u smeši</label><input id="cilj" type="number" step="0.5" min="5" max="40" inputmode="decimal" value="${T}"> % <span class="hint">(preporuka za ${esc(k.naziv.toLowerCase())}: ${f(k.cp)}%)</span></div>
+    <div class="f"><label for="premlys">Lizin u premiksu</label><input id="premlys" type="number" step="0.5" min="0" max="30" inputmode="decimal" value="${S.premixLys ?? 6}"> % <span class="hint">(računa se bar 6%; tačan podatak piše na deklaraciji)</span></div>
     <p class="hint">„Odnos“ kaže kako se deli grupa: kukuruz 60 i ječam 20 znači da kukuruza ide tri puta više od ječma. Odnos 0 znači da se hranivo ne koristi. Ako sami promenite odnos žitarica, kalkulator ga više ne podešava prema energiji.</p>
     <table><thead><tr><th>Hranivo</th><th class="kg">Protein %</th><th class="kg">Odnos</th></tr></thead><tbody>
     ${redovi.map(({ it, i, v }) => `<tr><td style="font-size:15px">${esc(v.ime)}</td><td class="kg"><input type="number" step="0.5" min="0" inputmode="decimal" data-i="${i}" data-f="cp" value="${isFinite(v.cp) ? v.cp : ""}" aria-label="Protein, ${esc(v.ime)}"></td><td class="kg"><input type="number" step="5" min="0" inputmode="decimal" data-i="${i}" data-f="w" value="${v.w}" aria-label="Odnos, ${esc(v.ime)}"></td></tr>`).join("")}
@@ -510,7 +511,7 @@ function poruke(r) {
     } else if (r.redovi.some(x => x.g !== "m" && !isFinite(x.me))) m.push(poruka("warn", "Energiju ne možemo da proverimo.", "Za hranivo koje ste sami upisali ne znamo koliko energije ima."));
     // lysine (pigs and poultry), only when the mix itself is short
     if (V().lizin && k.lys && r.lys < k.lys * 0.9 && !kon && r.stanje !== "bez-proteina")
-      m.push(poruka("warn", "Proverite da li premiks ima lizin.", `Hraniva daju oko ${f(r.lys, 2)}% lizina, a treba ${f(k.lys, 2)}%. Većina premiksa za ${V().e === "s" ? "svinje" : "živinu"} ima dodat lizin (piše na deklaraciji). Ako vaš nema, tražite premiks sa lizinom${r.udeo("suncokret") > 0 ? " ili stavite više sojine sačme, a manje suncokretove" : ""}.`));
+      m.push(poruka("warn", "Malo manje lizina od preporuke.", `Smeša ima oko ${f(r.lys, 2)}% lizina, a treba ${f(k.lys, 2)}% (računato da premiks ima ${f(S.premixLys ?? 6, 1)}% lizina). Ako vaš premiks ima više lizina, sve je u redu. Ako nema, tražite premiks sa više lizina${r.udeo("suncokret") > 0 ? " ili stavite više sojine sačme, a manje suncokretove" : ""}.`));
     // fibre-heavy feeds for young or monogastric animals
     const sunc = r.udeo("suncokret"), mek = r.udeo("mekinje");
     if (k.mlado && sunc > 0.1) m.push(poruka("warn", "Previše suncokretove sačme za mlade.", "Ima dosta vlakana; za prasad i piliće držite je ispod 10% smeše, a ostatak neka bude sojina sačma."));
@@ -599,7 +600,7 @@ document.addEventListener("click", e => {
   else if (t.dataset.dodaj) { const j = S.imam.findIndex(i => i.id === t.dataset.dodaj); if (j >= 0) { S.imam.splice(j, 1); osvezi(); } else dodaj(lib(t.dataset.dodaj).ime); }
   else if (t.dataset.rm !== undefined) { S.imam.splice(+t.dataset.rm, 1); osvezi(); }
   else if (t.dataset.sarza) { S.sarza = +t.dataset.sarza; osvezi(); }
-  else if (t.id === "vrati") { S.ciljRucno = null; S.imam.forEach(i => { if (i.id) { i.cp = null; } i.w = null; }); osvezi(); }
+  else if (t.id === "vrati") { S.ciljRucno = null; S.premixLys = null; S.imam.forEach(i => { if (i.id) { i.cp = null; } i.w = null; }); osvezi(); }
   else if (t.id === "napravi") napravi();
   else if (t.dataset.opc) { IZBOR = +t.dataset.opc; crtaj(); track("predlog-" + (IZBOR + 1)); }
   else if (t.id === "stampaj") { track("klik-stampaj"); window.print(); }
@@ -608,6 +609,7 @@ document.addEventListener("click", e => {
 document.addEventListener("input", e => {
   const t = e.target;
   if (t.id === "sarza") { S.sarza = num(t.value) > 0 ? num(t.value) : 0; save(); promena(); $("sarze").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", num(b.dataset.sarza) === S.sarza)); }
+  else if (t.id === "premlys") { S.premixLys = isFinite(num(t.value)) && t.value !== "" ? num(t.value) : null; save(); promena(); }
   else if (t.id === "cilj") { S.ciljRucno = isFinite(num(t.value)) && num(t.value) > 0 ? num(t.value) : null; save(); promena(); }
   else if (t.dataset.f) { const it = S.imam[+t.dataset.i]; it[t.dataset.f] = t.value === "" ? null : num(t.value); save(); promena(); }
 });
